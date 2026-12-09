@@ -1,0 +1,228 @@
+[
+  {
+    "slug": "saude",
+    "nome": "Saúde",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "saúde",
+      "SUS",
+      "hospital",
+      "vacina",
+      "médicos",
+      "enfermagem"
+    ]
+  },
+  {
+    "slug": "educacao",
+    "nome": "Educação",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "educação",
+      "escola",
+      "universidade",
+      "professores",
+      "ensino",
+      "creche"
+    ]
+  },
+  {
+    "slug": "economia",
+    "nome": "Economia e orçamento",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "economia",
+      "orçamento",
+      "imposto",
+      "tributária",
+      "inflação",
+      "juros",
+      "dívida pública"
+    ]
+  },
+  {
+    "slug": "trabalho",
+    "nome": "Trabalho e renda",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "trabalhadores",
+      "salário",
+      "emprego",
+      "desemprego",
+      "jornada",
+      "greve",
+      "aposentadoria"
+    ]
+  },
+  {
+    "slug": "seguranca",
+    "nome": "Segurança pública",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "segurança pública",
+      "polícia",
+      "crime",
+      "penal",
+      "pena",
+      "presídio"
+    ]
+  },
+  {
+    "slug": "meio-ambiente",
+    "nome": "Meio ambiente e clima",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "meio ambiente",
+      "clima",
+      "desmatamento",
+      "Amazônia",
+      "Cerrado"
+    ]
+  },
+  {
+    "slug": "direitos-humanos",
+    "nome": "Direitos humanos",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "direitos humanos",
+      "tortura",
+      "discriminação"
+    ]
+  },
+  {
+    "slug": "mulheres",
+    "nome": "Mulheres",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "mulheres",
+      "feminicídio",
+      "violência doméstica"
+    ]
+  },
+  {
+    "slug": "infancia",
+    "nome": "Infância e adolescência",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "criança",
+      "crianças",
+      "adolescente",
+      "adolescentes",
+      "primeira infância"
+    ]
+  },
+  {
+    "slug": "igualdade-racial",
+    "nome": "Igualdade racial",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "racismo",
+      "população negra",
+      "quilombolas",
+      "igualdade racial"
+    ]
+  },
+  {
+    "slug": "povos-indigenas",
+    "nome": "Povos indígenas",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "indígenas",
+      "terras indígenas",
+      "marco temporal"
+    ]
+  },
+  {
+    "slug": "lgbtqia",
+    "nome": "LGBTQIA+",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "LGBT",
+      "LGBTQIA",
+      "homofobia",
+      "transfobia"
+    ]
+  },
+  {
+    "slug": "aborto",
+    "nome": "Aborto",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "aborto",
+      "interrupção da gravidez"
+    ]
+  },
+  {
+    "slug": "drogas",
+    "nome": "Drogas",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "drogas",
+      "cannabis",
+      "maconha",
+      "entorpecentes"
+    ]
+  },
+  {
+    "slug": "moradia",
+    "nome": "Moradia e cidades",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "moradia",
+      "habitação",
+      "Minha Casa",
+      "saneamento"
+    ]
+  },
+  {
+    "slug": "transporte",
+    "nome": "Transporte",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "transporte",
+      "rodovia",
+      "trânsito",
+      "rodoviários"
+    ]
+  },
+  {
+    "slug": "democracia",
+    "nome": "Democracia e instituições",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "democracia",
+      "golpe",
+      "Supremo",
+      "STF",
+      "eleições"
+    ]
+  },
+  {
+    "slug": "df",
+    "nome": "Distrito Federal",
+    "tipo": "tema",
+    "ativo": true,
+    "palavrasChave": [
+      "Distrito Federal",
+      "BRB",
+      "Brasília",
+      "Fundo Constitucional"
+    ]
+  }
+]

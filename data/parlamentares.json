@@ -1,0 +1,26 @@
+[
+  {
+    "id": 160575,
+    "casa": "camara",
+    "nome": "Erika Kokay",
+    "partido": "PT",
+    "uf": "DF",
+    "ativo": true
+  },
+  {
+    "id": 141533,
+    "casa": "camara",
+    "nome": "Rodrigo Rollemberg",
+    "partido": "PSB",
+    "uf": "DF",
+    "ativo": true
+  },
+  {
+    "id": 220533,
+    "casa": "camara",
+    "nome": "Prof. Reginaldo Veras",
+    "partido": "PV",
+    "uf": "DF",
+    "ativo": true
+  }
+]
