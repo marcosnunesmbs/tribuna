@@ -33,9 +33,10 @@ mais recente para a mais antiga pela data da fala.
 - THEN o sistema responde "não encontrado" (404)
 
 ### Requirement: Filtros do feed
-O sistema MUST permitir filtrar o feed por texto livre, parlamentar, tema, Casa, partido, UF e
-intervalo de datas, combinando todos os filtros informados. Os filtros SHALL ficar na URL para
-que o resultado possa ser compartilhado.
+A página `/busca` MUST permitir filtrar as citações publicadas por texto livre, parlamentar, tema,
+Casa, partido, UF e intervalo de datas, combinando todos os filtros informados, e mostrar os
+resultados na própria página. Os filtros SHALL ficar na URL para que o resultado possa ser
+compartilhado. A home MUST NOT ter busca nem filtros.
 
 #### Scenario: Busca ignora acentos e maiúsculas
 - GIVEN uma citação publicada com o trecho "educação pública"
@@ -49,7 +50,7 @@ que o resultado possa ser compartilhado.
 
 #### Scenario: Filtro por parlamentar mostra cabeçalho
 - GIVEN o filtro de parlamentar está ativo
-- WHEN o feed é exibido
+- WHEN os resultados da busca são exibidos
 - THEN aparece um cabeçalho com a foto oficial, o nome, partido-UF e o cargo (deputado ou senador)
 
 #### Scenario: Filtro por UF
@@ -63,11 +64,20 @@ que o resultado possa ser compartilhado.
 - WHEN o visitante abre a lista de temas do filtro
 - THEN o tema desativado não aparece como opção
 
+#### Scenario: Busca sem filtro
+- **WHEN** o visitante abre `/busca` sem nenhum filtro
+- **THEN** vê o formulário com o campo de texto em destaque e, abaixo, as citações mais recentes
+
+#### Scenario: Busca sem resultado
+- **WHEN** os filtros não encontram nenhuma citação
+- **THEN** a página diz que nada foi encontrado e oferece limpar os filtros
+
 ### Requirement: Paginação
-O sistema MUST paginar o feed em 20 citações por página, preservando os filtros entre páginas.
+O sistema MUST paginar os resultados de `/busca` em 20 citações por página, preservando os filtros
+entre páginas.
 
 #### Scenario: Página além do fim
-- GIVEN o feed filtrado tem 2 páginas
+- GIVEN a busca filtrada tem 2 páginas
 - WHEN o visitante pede a página 9
 - THEN o sistema mostra a última página existente
 
@@ -122,8 +132,9 @@ Quando o trecho foi escolhido por IA e ela deu uma justificativa, o cartão SHAL
 
 ### Requirement: Privacidade do visitante
 O feed MUST NOT exigir cadastro nem coletar dados do visitante. A preferência de tema (claro ou
-escuro) SHALL ficar só no navegador do visitante. O site MAY enviar ao servidor eventos anônimos de
-abertura e de compartilhamento, sem identificador nem cookie, que viram apenas totais diários.
+escuro) e a lista de citações já vistas SHALL ficar só no navegador do visitante, sem ir ao servidor.
+O site MAY enviar ao servidor eventos anônimos de abertura e de compartilhamento, sem identificador
+nem cookie, que viram apenas totais diários.
 
 #### Scenario: Troca de tema
 - GIVEN um visitante sem preferência salva
@@ -135,6 +146,11 @@ abertura e de compartilhamento, sem identificador nem cookie, que viram apenas t
 - **WHEN** o visitante abre uma citação
 - **THEN** o navegador envia só o tipo de evento, a página e a origem
 - **AND** nenhum cookie é criado no navegador do visitante
+
+#### Scenario: Citações vistas
+- **WHEN** o visitante lê citações no feed ou nos stories
+- **THEN** a lista das que ele viu fica guardada só naquele navegador
+- **AND** nenhum pedido ao servidor leva essa lista
 
 ### Requirement: Página Sobre
 A página `/sobre` SHALL explicar como as citações são escolhidas, de onde vêm os dados (APIs e
@@ -156,3 +172,42 @@ Parlamentar ou tema com citação publicada MUST ter link para a sua página; os
 #### Scenario: Fontes do Senado
 - **WHEN** alguém lê a seção sobre as fontes
 - **THEN** ela informa que o Senado não fornece hora da fala nem vídeo por pronunciamento
+
+### Requirement: Home com carregar mais
+A home MUST mostrar as citações publicadas da mais recente para a mais antiga, começando com 5. Um
+botão "Carregar mais" SHALL acrescentar as 5 seguintes abaixo das que já estão na tela, sem voltar ao
+topo, até acabarem as citações. O número carregado MUST ficar no endereço (`/?mostrar=N`) e o botão
+MUST funcionar como link comum sem JavaScript.
+
+#### Scenario: Primeira visita
+- **GIVEN** 12 citações publicadas
+- **WHEN** o visitante abre `/`
+- **THEN** aparecem as 5 mais recentes e o botão "Carregar mais"
+
+#### Scenario: Carregar mais
+- **GIVEN** a home mostra 5 citações e o visitante rolou até o fim
+- **WHEN** ele toca em "Carregar mais"
+- **THEN** as citações 6 a 10 aparecem abaixo das 5 primeiras, sem a página voltar ao topo
+- **AND** o foco do teclado vai para a primeira citação nova
+
+#### Scenario: Fim da lista
+- **GIVEN** 12 citações publicadas e a home mostrando 10
+- **WHEN** o visitante toca em "Carregar mais"
+- **THEN** aparecem as 12 e no lugar do botão aparece um aviso de que não há mais citações
+
+#### Scenario: Valor fora do limite
+- **WHEN** alguém abre `/?mostrar=abc` ou `/?mostrar=-3`
+- **THEN** a home mostra as 5 primeiras
+
+### Requirement: Endereços antigos da home
+Endereços da home com filtros de busca MUST redirecionar permanentemente para `/busca` com os mesmos
+filtros. `/?pagina=N` sem filtros MUST redirecionar para a home mostrando as mesmas citações que
+aquela página tinha até o fim dela.
+
+#### Scenario: Busca compartilhada antes da mudança
+- **WHEN** alguém abre `/?q=saude&pagina=2`
+- **THEN** é redirecionado (308) para `/busca?q=saude&pagina=2`
+
+#### Scenario: Página antiga sem filtro
+- **WHEN** alguém abre `/?pagina=2`
+- **THEN** é redirecionado (308) para `/?mostrar=40`

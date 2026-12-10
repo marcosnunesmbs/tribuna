@@ -1,41 +1,53 @@
-# Spec Delta
+# novidades Specification
 
 ## Purpose
 
 Mostrar a quem volta ao feed só as citações publicadas que aquele navegador ainda não viu, em formato
 de stories por parlamentar, lembrando o que já foi visto sem cadastro e sem enviar nada ao servidor.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: O que é novidade
-Uma citação SHALL ser novidade para o navegador quando estiver publicada, tiver sido publicada nos
-últimos 14 dias e não constar na lista de vistas daquele navegador. Conta a data de publicação, não a
-data da fala.
+Uma citação SHALL ser novidade para o navegador quando estiver publicada, a fala estiver dentro da
+janela de novidades e ela não constar na lista de vistas daquele navegador. A janela conta a data da
+fala, em dias de calendário de Brasília, e o tamanho vem da configuração do painel "Dias das
+novidades" (1 a 365, padrão 14): com N dias, entram as falas de hoje e dos N dias anteriores.
 
-#### Scenario: Fala antiga publicada hoje
-- **GIVEN** uma fala de 25/11 aprovada hoje e nunca vista neste navegador
+#### Scenario: Fala recente aprovada hoje
+- **GIVEN** a janela de 14 dias, uma fala de ontem aprovada hoje e nunca vista neste navegador
 - **WHEN** o visitante abre o feed
 - **THEN** a citação aparece como novidade
 
-#### Scenario: Publicada há mais de 14 dias
-- **GIVEN** uma citação publicada há 20 dias e nunca vista
+#### Scenario: Fala antiga aprovada hoje
+- **GIVEN** a janela de 14 dias e uma fala de 20 dias atrás aprovada hoje, nunca vista
 - **WHEN** o visitante abre o feed
 - **THEN** ela não aparece na faixa de novidades, só no feed
 
+#### Scenario: Janela de 1 dia
+- **GIVEN** o admin configurou 1 dia nas novidades
+- **WHEN** o visitante abre o feed
+- **THEN** entram nas novidades só as falas de hoje e de ontem (horário de Brasília)
+
 ### Requirement: Faixa de novidades
-O feed SHALL mostrar acima da busca uma faixa com uma rodinha por parlamentar que tenha novidade: foto,
-nome e número de novas. As rodinhas MUST vir da publicação mais recente para a mais antiga.
+A home SHALL mostrar no topo, acima das citações, uma faixa com uma rodinha por parlamentar que tenha
+novidade: foto, nome e número de novas. As rodinhas MUST vir da publicação mais recente para a mais
+antiga. A faixa MUST continuar no lugar quando o visitante carrega mais citações.
 
 #### Scenario: Dois parlamentares com novidade
 - **GIVEN** 3 novidades de Ana Lima (fictícia), a mais recente de ontem, e 1 de Beto Rocha (fictício), de hoje
 - **WHEN** o visitante abre o feed
 - **THEN** aparecem duas rodinhas, Beto Rocha (1) primeiro e Ana Lima (3) depois
 
+#### Scenario: Carregar mais não refaz a faixa
+- **GIVEN** o visitante abriu os stories de Beto Rocha e voltou para a home
+- **WHEN** toca em "Carregar mais"
+- **THEN** a faixa continua no topo, sem a rodinha de Beto Rocha
+
 ### Requirement: Em dia
 Sem novidade, a faixa MUST ser substituída por uma única linha "Você está em dia" com a ação "Rever".
 
 #### Scenario: Tudo visto
-- **GIVEN** todas as citações dos últimos 14 dias já vistas neste navegador
+- **GIVEN** todas as citações da janela de novidades já vistas neste navegador
 - **WHEN** o visitante abre o feed
 - **THEN** não há rodinhas, só a linha "Você está em dia · Rever"
 
@@ -112,22 +124,22 @@ feed ficar 2 segundos com pelo menos 60% visível; ou a página dela for aberta.
 - **THEN** nenhuma citação passa a vista
 
 ### Requirement: Rever as já vistas
-A ação "Rever" SHALL abrir no mesmo leitor as citações vistas publicadas nos últimos 14 dias, da mais
+A ação "Rever" SHALL abrir no mesmo leitor as citações vistas da janela de novidades, da mais
 recente para a mais antiga, sem mudar o que conta como visto.
 
 #### Scenario: Rever depois de ficar em dia
 - **GIVEN** o visitante está em dia
 - **WHEN** toca em "Rever"
-- **THEN** o leitor abre com as citações dos últimos 14 dias já vistas
+- **THEN** o leitor abre com as citações da janela já vistas
 
 ### Requirement: Vistas só no navegador
 A lista de vistas MUST ficar só no navegador do visitante, com no máximo 500 citações (as mais antigas
 saem), e MUST NOT ser enviada ao servidor. Sem armazenamento disponível, a faixa SHALL funcionar
-tratando todas as citações dos últimos 14 dias como novas.
+tratando todas as citações da janela de novidades como novas.
 
 #### Scenario: Aba anônima com armazenamento bloqueado
 - **WHEN** o visitante abre o feed sem acesso ao armazenamento do navegador
-- **THEN** a faixa mostra todas as citações dos últimos 14 dias e o feed funciona normalmente
+- **THEN** a faixa mostra todas as citações da janela de novidades e o feed funciona normalmente
 
 #### Scenario: Nada vai ao servidor
 - **WHEN** o visitante vê dez stories
@@ -135,8 +147,10 @@ tratando todas as citações dos últimos 14 dias como novas.
 - **AND** os únicos pedidos são as aberturas anônimas de citação, iguais às de qualquer página
 
 ### Requirement: Feed sem JavaScript
-Sem JavaScript, o feed MUST funcionar como antes, sem a faixa de novidades.
+Sem JavaScript, a home MUST funcionar sem a faixa de novidades: os cartões aparecem e "Carregar mais"
+funciona como link comum. A busca em `/busca` MUST funcionar sem JavaScript.
 
 #### Scenario: JavaScript desligado
-- **WHEN** o feed é aberto com JavaScript desligado
-- **THEN** a busca, os filtros, os cartões e a paginação funcionam e não aparece faixa vazia
+- **WHEN** a home é aberta com JavaScript desligado
+- **THEN** os cartões e o link "Carregar mais" funcionam e não aparece faixa vazia
+- **AND** a busca, os filtros e a paginação de `/busca` funcionam
