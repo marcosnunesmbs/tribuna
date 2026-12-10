@@ -116,9 +116,11 @@ export default async function Busca({ searchParams }: Props) {
           {filtrando ? ' com estes filtros' : ', das mais recentes para as mais antigas'}
         </p>
       )}
-      {lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((c) => (
+      <div className="-mx-4 border-t border-base-300">
+        {lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((c) => (
         <Card key={c.id} c={c} temas={temas} />
       ))}
+      </div>
       <Paginacao pagina={pagina} paginas={paginas} url={url} />
     </div>
   );

@@ -65,17 +65,18 @@ const OPCOES: { valor: Escolha; rotulo: string; Icone: () => React.JSX.Element }
   { valor: 'escuro', rotulo: 'Escuro', Icone: Lua },
 ];
 
-export function SeletorTema() {
+// `paraCima`: abre o menu acima do botão (no pé do menu lateral, onde não há espaço embaixo).
+export function SeletorTema({ paraCima = false }: { paraCima?: boolean }) {
   // No servidor não se sabe a escolha: começa em "automático" e corrige ao hidratar.
   const atual = useSyncExternalStore(assinar, ler, () => 'automatico' as Escolha);
   const { Icone } = OPCOES.find((o) => o.valor === atual)!;
 
   return (
-    <div className="dropdown dropdown-end">
+    <div className={`dropdown ${paraCima ? 'dropdown-top' : 'dropdown-end'}`}>
       <div tabIndex={0} role="button" className="btn btn-ghost btn-sm btn-square" aria-label="Escolher tema" title="Tema">
         <Icone />
       </div>
-      <ul tabIndex={-1} className="dropdown-content menu bg-base-100 rounded-box border border-base-300 z-10 mt-2 w-40 p-2 shadow">
+      <ul tabIndex={-1} className={`dropdown-content menu bg-base-100 rounded-box border border-base-300 z-40 w-40 p-2 shadow ${paraCima ? 'mb-2' : 'mt-2'}`}>
         {OPCOES.map(({ valor, rotulo, Icone: I }) => (
           <li key={valor}>
             <button

@@ -17,9 +17,15 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
 
 ## Estrutura
 
-- Menu do site (`app/componentes/NavPublica.tsx`, no cabeçalho do `app/layout.tsx`): Início, Busca, Pessoas,
-  Temas; no topo a partir de `md`, `dock` fixa embaixo no celular (`#nav-publica-movel`, o `body` reserva
-  `pb-16`); some em `/admin`. Peças comuns com o menu do painel em `app/componentes/menu.tsx`.
+- Moldura (`app/componentes/Moldura.tsx`, no `app/layout.tsx`), no estilo Bluesky/X: no computador, menu à
+  esquerda (`MenuLateral` em `NavPublica.tsx`; só ícones entre `md` e `lg`), coluna central de 600 px com
+  bordas e cabeçalho fixo com a marca no meio, e a partir de `xl` a coluna da direita (`ColunaDireita.tsx`:
+  busca e temas em alta dos últimos 30 dias, `temasEmAlta` em `lib/indices.mjs`). No celular: cabeçalho
+  fixo (Sobre, marca, tema) e `dock` embaixo (`#nav-publica-movel`, o `body` reserva `pb-16`).
+  `SubirTopo.tsx`: botão de voltar ao topo. Em `/admin` a moldura é a simples de antes. Listas de
+  citações ficam encostadas nas bordas (`-mx-4 border-t`), o `Card` é um post com linha embaixo. Perfil do
+  parlamentar com capa na cor da Casa e abas por tema. `carregar()` usa `cache` do React (a coluna da
+  direita e a página dividem a consulta). Peças comuns com o menu do painel em `app/componentes/menu.tsx`.
 - `app/`: Next.js (App Router). `/` feed (novidades + 5 citações; "Carregar mais" é link `?mostrar=N` com
   `scroll={false}`, foco na primeira nova por `FocoAoCarregar`; `/?q=…` e outros filtros redirecionam 308 para
   `/busca`, `/?pagina=N` para `/?mostrar=N*20`), `/busca` (formulário e filtros, 20 por página, sempre
@@ -80,6 +86,10 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   em `lib/contagem.ts`. Não contam: robôs, alvo não publicado, recarregar na mesma aba (`sessionStorage`)
   e o navegador do admin (cookie `tribuna_nao_contar`, gravado no login, renovado pelo painel uma vez
   por sessão em `app/admin/nao-contar/route.ts` e apagado no logout).
+- Logo do partido: acervo próprio em `public/partidos/{sigla em minúsculas, sem acento}.svg|png|webp`
+  (`lib/partidos.ts`, `app/componentes/LogoPartido.tsx`); sem arquivo, o símbolo do Tribuna. Aparece na
+  página do partido e no perfil do parlamentar. Câmara e Senado não têm logos utilizáveis. Fonte de cada
+  arquivo em `docs/logos-partidos.md`.
 - Foto do parlamentar: `app/componentes/Avatar.tsx`, URL oficial montada por casa + id oficial, servida
   pelo otimizador do Next (hosts liberados em `next.config.ts`); sem foto, mostra as iniciais.
 - `app/admin/`: painel (fila, temas, parlamentares). Ações em `app/admin/acoes.ts`; toda página

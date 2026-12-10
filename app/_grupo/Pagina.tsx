@@ -8,6 +8,7 @@ import { Card } from '../Card';
 import { Avatar } from '../componentes/Avatar';
 import { ContarAbertura } from '../componentes/ContarAbertura';
 import { JsonLd } from '../componentes/JsonLd';
+import { LogoPartido } from '../componentes/LogoPartido';
 import { Paginacao, paginaPedida } from '../componentes/Paginacao';
 import { type TipoGrupo, carregarGrupo, contagemGrupo } from './carregar';
 
@@ -50,13 +51,18 @@ export async function PaginaGrupo({ tipo, segmento, sp }: { tipo: TipoGrupo; seg
         mainEntity: { '@type': 'ItemList', numberOfItems: g.citacoes.length },
       }} />
       <ContarAbertura pagina={tipo} alvo={g.valor} />
-      <header className="card border border-base-300 bg-base-100">
-        <div className="card-body gap-3">
-          <p className="text-sm text-base-content/60">{g.rotulo}</p>
-          <h1 className="flex flex-wrap items-baseline gap-3 font-serif text-3xl font-bold leading-tight">
-            {g.titulo}
-            {tipo === 'uf' && <span className="badge badge-outline font-sans">{g.valor}</span>}
-          </h1>
+      <header className="-mx-4 -mt-4 border-b border-base-300">
+        <div className="flex flex-col gap-3 px-4 py-4">
+          <div className="flex items-center gap-4">
+            {tipo === 'partido' && <LogoPartido sigla={g.valor} tamanho={72} />}
+            <div className="min-w-0">
+              <p className="text-sm text-base-content/60">{g.rotulo}</p>
+              <h1 className="flex flex-wrap items-baseline gap-3 font-serif text-3xl font-bold leading-tight">
+                {g.titulo}
+                {tipo === 'uf' && <span className="badge badge-outline font-sans">{g.valor}</span>}
+              </h1>
+            </div>
+          </div>
           <p className="text-sm text-base-content/70">
             <strong className="text-base-content">{contagemGrupo(g.citacoes.length, g.parlamentares.length)}</strong>{' '}
             {tipo === 'partido' ? `ditas quando estavam no ${g.valor}` : `eleitos ${peloEstado(g.valor)}`}
@@ -90,9 +96,11 @@ export async function PaginaGrupo({ tipo, segmento, sp }: { tipo: TipoGrupo; seg
       </nav>
 
       {lista.length === 0 && <div role="alert" className="alert alert-soft">Nenhuma citação desta Casa.</div>}
-      {lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((c) => (
+      <div className="-mx-4 border-t border-base-300">
+        {lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((c) => (
         <Card key={c.id} c={c} temas={g.temas} />
       ))}
+      </div>
       <Paginacao pagina={pagina} paginas={paginas} url={(n) => link({ casa, pagina: n })} />
     </div>
   );

@@ -23,30 +23,28 @@ export function Card({ c, temas, naPagina = false }: Props) {
   // Ficar 2 s na tela conta como visto (só no navegador; tira a citação da faixa de novidades).
   return (
     <ObservarVisto id={c.id}>
-    <article className="card border border-base-300 bg-base-100">
-      <div className="card-body gap-3">
-        <blockquote className="border-l-4 border-primary pl-4 font-serif text-lg leading-relaxed sm:text-xl">
+    <article className="flex gap-3 border-b border-base-300 px-4 py-4">
+      <Link href={paginaParlamentar} tabIndex={-1} aria-hidden="true" className="shrink-0">
+        <Avatar casa={c.casa} id={c.parlamentarId} nome={c.parlamentar} tamanho={44} />
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-base-content/70">
+          <Link href={paginaParlamentar} className="link link-hover font-semibold text-base-content">
+            {c.parlamentar}
+          </Link>
+          <span>
+            <Link href={urlPartido(c.partido)} className="link link-hover" title={`Citações do ${c.partido}`}>{c.partido}</Link>-
+            <Link href={urlUf(c.uf)} className="link link-hover" title={`Citações de parlamentares ${doEstado(c.uf)}`}>{c.uf}</Link>
+          </span>
+          <span className={`badge badge-xs ${c.casa === 'camara' ? 'badge-primary' : 'badge-secondary'}`}>{nomeCasa(c.casa)}</span>
+          <span className="basis-full">
+            <time dateTime={c.data}>{dataDaFala(c)}</time>
+            {c.segundoVideo != null && <> · aos {minutagem(c.segundoVideo)} do vídeo</>}
+          </span>
+        </div>
+        <blockquote className="font-serif text-lg leading-relaxed sm:text-xl">
           “{c.trecho}”
         </blockquote>
-        <div className="flex items-center gap-3">
-          <Link href={paginaParlamentar} tabIndex={-1} aria-hidden="true">
-            <Avatar casa={c.casa} id={c.parlamentarId} nome={c.parlamentar} tamanho={44} />
-          </Link>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-base-content/70">
-            <Link href={paginaParlamentar} className="link link-hover font-semibold text-base-content">
-              {c.parlamentar}
-            </Link>
-            <span>
-              <Link href={urlPartido(c.partido)} className="link link-hover" title={`Citações do ${c.partido}`}>{c.partido}</Link>-
-              <Link href={urlUf(c.uf)} className="link link-hover" title={`Citações de parlamentares ${doEstado(c.uf)}`}>{c.uf}</Link>
-            </span>
-            <span className={`badge badge-sm ${c.casa === 'camara' ? 'badge-primary' : 'badge-secondary'}`}>{nomeCasa(c.casa)}</span>
-            <span className="basis-full sm:basis-auto">
-              <time dateTime={c.data}>{dataDaFala(c)}</time>
-              {c.segundoVideo != null && <> · aos {minutagem(c.segundoVideo)} do vídeo</>}
-            </span>
-          </div>
-        </div>
         {c.temas.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {c.temas.map((slug) => (

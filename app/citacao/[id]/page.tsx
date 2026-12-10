@@ -56,7 +56,9 @@ export default async function Pagina({ params }: Props) {
       <ContarAbertura pagina="citacao" alvo={c.id} />
       <MarcarVistaAoAbrir id={c.id} />
       <Link href="/" className="btn btn-ghost btn-sm self-start">← Voltar ao feed</Link>
-      <Card c={c} temas={temas} naPagina />
+      <div className="-mx-4 border-t border-base-300">
+        <Card c={c} temas={temas} naPagina />
+      </div>
       <section className="card border border-base-300 bg-base-100">
         <div className="card-body gap-3">
           <h2 className="card-title font-serif">Parágrafo completo</h2>

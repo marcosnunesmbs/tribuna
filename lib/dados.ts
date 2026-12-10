@@ -1,6 +1,7 @@
 // Única porta de acesso aos dados (MySQL). As telas não falam com o banco direto.
 import { createHash } from 'node:crypto';
 import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
+import { cache } from 'react';
 import { type Parametro, valorDe } from './parametros.mjs';
 
 export type Status = 'pendente' | 'publicada' | 'descartada';
@@ -95,13 +96,14 @@ const paraCitacao = (r: Record<string, unknown>) =>
     publicadaEm: Number(r.publicadaEm),
   }) as Citacao;
 
-// Feed público: só o que foi aprovado.
-export async function carregar() {
+// Feed público: só o que foi aprovado. `cache`: a moldura (temas em alta) e a página pedem os
+// mesmos dados no mesmo pedido; a consulta roda uma vez só.
+export const carregar = cache(async () => {
   const linhas = await consultar<Record<string, unknown>>(
     `${SELECT_CITACAO} WHERE c.status = 'publicada' ORDER BY f.data DESC`,
   );
   return { citacoes: linhas.map(paraCitacao), temas: await carregarTemas() };
-}
+});
 
 export async function buscarPublicada(id: string) {
   const [linha] = await consultar<Record<string, unknown>>(

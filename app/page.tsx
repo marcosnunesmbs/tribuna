@@ -48,12 +48,14 @@ export default async function Feed({ searchParams }: Props) {
       {/* Novidades deste navegador. "Carregar mais" não refaz a faixa: a navegação mantém o estado. */}
       <Novidades stories={montarStories(citacoes, temas, dias)} dias={dias} />
       {citacoes.length === 0 && <div role="alert" className="alert alert-soft">Nenhuma citação publicada ainda.</div>}
+      <div className="-mx-4 border-t border-base-300">
       {citacoes.slice(0, mostrar).map((c, i) => (
         // Âncora de cada posição: depois de "Carregar mais", o foco vai para a primeira nova.
-        <div key={c.id} id={`c-${i + 1}`} tabIndex={-1} className="scroll-mt-4 rounded-box outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary">
+        <div key={c.id} id={`c-${i + 1}`} tabIndex={-1} className="scroll-mt-16 -outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary">
           <Card c={c} temas={temas} />
         </div>
       ))}
+      </div>
       <FocoAoCarregar mostrando={mostrar} />
       {citacoes.length > mostrar ? (
         <Link href={`/?mostrar=${mostrar + LOTE}`} scroll={false} replace className="btn self-center">

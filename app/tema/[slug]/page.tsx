@@ -80,9 +80,11 @@ export default async function PaginaTema({ params, searchParams }: Props) {
       </nav>
 
       {lista.length === 0 && <div role="alert" className="alert alert-soft">Nenhuma citação desta Casa sobre o tema.</div>}
-      {lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((c) => (
+      <div className="-mx-4 border-t border-base-300">
+        {lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((c) => (
         <Card key={c.id} c={c} temas={temas} />
       ))}
+      </div>
       <Paginacao pagina={pagina} paginas={paginas} url={(n) => link({ casa, pagina: n })} />
     </div>
   );

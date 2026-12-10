@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 // Ícones de traço simples, na cor do texto.
 export const ICONES = {
   inicio: <><path d="M3 11l9-7 9 7" /><path d="M5 10v10h5v-6h4v6h5V10" /></>,
+  sobre: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
   busca: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>,
   estatisticas: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   fila: <><path d="M4 6h16M4 12h16M4 18h10" /><circle cx="19" cy="18" r="2" /></>,
