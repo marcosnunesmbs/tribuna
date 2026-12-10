@@ -17,25 +17,33 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
 
 ## Estrutura
 
-- `app/`: Next.js (App Router). `/` feed, `/citacao/[id]`, `/sobre`,
+- Menu do site (`app/componentes/NavPublica.tsx`, no cabeçalho do `app/layout.tsx`): Início, Busca, Pessoas,
+  Temas; no topo a partir de `md`, `dock` fixa embaixo no celular (`#nav-publica-movel`, o `body` reserva
+  `pb-16`); some em `/admin`. Peças comuns com o menu do painel em `app/componentes/menu.tsx`.
+- `app/`: Next.js (App Router). `/` feed (novidades + 5 citações; "Carregar mais" é link `?mostrar=N` com
+  `scroll={false}`, foco na primeira nova por `FocoAoCarregar`; `/?q=…` e outros filtros redirecionam 308 para
+  `/busca`, `/?pagina=N` para `/?mostrar=N*20`), `/busca` (formulário e filtros, 20 por página, sempre
+  noindex), `/parlamentares` (quem tem citação publicada, filtro `casa`/`uf`) e `/temas` (nuvem, 4 tamanhos;
+  contagens puras em `lib/indices.mjs`), `/citacao/[id]`, `/sobre`,
   `/parlamentar/[casa]/[id]` (segmento `{id oficial}-{nome}`: só o id decide; nome errado ou ausente
   redireciona com 308), `/tema/[slug]`, `/partido/[sigla]` e `/uf/[uf]` (as duas em `app/_grupo/`, pelo
   partido/UF atual do cadastro; maiúsculas redirecionam com 308). Sem citação publicada, as duas dão 404; desativados com
   histórico continuam com página. Endereços montados só por `urlParlamentar`/`urlTema`/`urlPartido`/`urlUf` (`lib/site.ts`); nomes dos
   estados em `lib/ufs.ts`.
   Lista e paginação reaproveitam `Card` e `app/componentes/Paginacao.tsx`.
-- Novidades (stories) no topo do feed, sem filtro e só na página 1: `app/componentes/stories/`. O servidor
-  manda as publicadas nos últimos 14 dias (`montar.ts`, por `publicadaEm` = `decidido_em`, até 200);
+- Novidades (stories) no topo da home: `app/componentes/stories/`. O servidor
+  manda as publicadas cuja fala é dos últimos `stories_dias` dias (configuração do painel, 1 a 365, padrão 14; `montar.ts`, pela
+  data da fala em dias de calendário de Brasília, não pela publicação: com 1, hoje e ontem; até 200) e passa a mesma janela ao navegador;
   o navegador cruza com a lista de vistas e mostra uma rodinha por parlamentar (`Novidades.tsx`) ou
   "Você está em dia · Rever". Leitor em `<dialog>` (`Leitor.tsx`): tempo de 4 s + 1 s a cada 15
   caracteres, toque/segurar/arrastar, setas/espaço/Esc, `#stories` no histórico (voltar fecha), sem
   avanço com movimento reduzido, letra encolhe até caber (nunca corta). Vistas só no `localStorage`
   (`tribuna:vistos`, até 500; `app/componentes/vistos.tsx`): 2 s no leitor, cartão 60% visível por
   2 s (`ObservarVisto` no `Card`) ou página da citação aberta. Regras puras em `lib/vistos.mjs` (testadas).
-- SEO: `app/sitemap.ts` (do banco a cada pedido: início, sobre, citações publicadas, parlamentares e
-  temas com citação publicada), anunciado em `app/robots.ts`. Dados estruturados em
-  `app/componentes/JsonLd.tsx` (`Quotation`, `Person`, `CollectionPage`; escapa `<`). O feed declara
-  `/` como canônico e pede `noindex, follow` com filtro ou página > 1.
+- SEO: `app/sitemap.ts` (do banco a cada pedido: início, sobre, `/parlamentares`, `/temas`, citações
+  publicadas, parlamentares e temas com citação publicada; nunca `/busca`), anunciado em `app/robots.ts`.
+  Dados estruturados em `app/componentes/JsonLd.tsx` (`Quotation`, `Person`, `CollectionPage`; escapa `<`).
+  A home declara `/` como canônico e pede `noindex, follow` com `?mostrar`; `/parlamentares` com filtro também.
 - Visual: Tailwind 4 + daisyUI 5 (componentes `btn`, `card`, `alert`, `toast`...). Temas `claro` e
   `escuro` em `app/globals.css`: `primary` = verde Câmara, `secondary` = azul Senado. Usar as cores
   do tema (`bg-base-100`, `badge-primary`...), nunca cor fixa. Fontes Source Sans 3 (texto) e
@@ -119,6 +127,12 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
 - `data/parlamentares.json` e `data/temas.json`: só carga inicial do `npm run migrar`; o app não lê.
 - Variáveis em `.env.local` (modelo em `.env.example`): `DATABASE_URL`, `ADMIN_SENHA`, `SITE_URL`,
   `GEMINI_API_KEY`, `OPENROUTER_API_KEY` (chaves nunca no banco), `IA_CLI`, `AGENDADOR`.
+- Configurações do site editáveis pelo admin: tabela `parametros` (nome, descrição, tipo `numero`/`texto`/
+  `texto_longo`/`booleano`, valor, padrão, mínimo/máximo, unidade), tela `/admin/configuracoes` montada a partir
+  dela. Itens novos são definidos em `db/esquema.sql` (`INSERT ... ON DUPLICATE KEY UPDATE`, que nunca toca no
+  valor) e aplicados por `npm run banco`. No código: `lerParametro(chave, padrão)` (`lib/dados.ts`; sem a linha
+  ou sem banco, o padrão). Conferência e conversão em `lib/parametros.mjs` (testado). A tabela `configuracoes`
+  continua só para o JSON interno do robô.
 - `docs/ESPECIFICACAO.md`: etapas e decisões. Leia antes de começar uma etapa.
 
 ## Regras do produto

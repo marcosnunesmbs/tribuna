@@ -6,7 +6,7 @@ link para a fonte oficial de cada fala, sem cadastro nem coleta de dados do visi
 
 ## Scope
 Incluído:
-- Feed em `/` com busca, filtros e paginação
+- Home em `/` com as citações e "Carregar mais"; busca, filtros e paginação em `/busca`
 - Página individual da citação em `/citacao/{id}`
 - Página `/sobre` (método, fontes, quem e quais temas são acompanhados, privacidade)
 - Cartão da citação (trecho, parlamentar, temas, links, explicação da IA)

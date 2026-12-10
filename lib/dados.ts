@@ -1,6 +1,7 @@
 // Única porta de acesso aos dados (MySQL). As telas não falam com o banco direto.
 import { createHash } from 'node:crypto';
 import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
+import { type Parametro, valorDe } from './parametros.mjs';
 
 export type Status = 'pendente' | 'publicada' | 'descartada';
 export const STATUS: Status[] = ['pendente', 'publicada', 'descartada'];
@@ -417,6 +418,31 @@ export async function carregarRobo(padrao: ConfigRobo) {
 
 export const salvarConfigRobo = (config: ConfigRobo) => gravarChave('robo', config);
 export const guardarTesteMotor = (t: TesteMotor) => gravarChave('robo-teste', t);
+
+// Configurações do site editáveis pelo admin (tabela `parametros`, regras em lib/parametros.mjs).
+const SELECT_PARAMETRO = `SELECT chave, nome, descricao, tipo, valor, padrao, minimo, maximo, unidade FROM parametros`;
+
+export async function carregarParametros() {
+  return consultar<Parametro>(`${SELECT_PARAMETRO} ORDER BY ordem, nome`);
+}
+
+/** Valor já convertido no tipo; sem a linha (banco sem `npm run banco`) ou sem banco, o `padrao` dado. */
+export async function lerParametro<T extends number | string | boolean>(chave: string, padrao: T): Promise<T> {
+  try {
+    const [p] = await consultar<Parametro>(`${SELECT_PARAMETRO} WHERE chave = ?`, [chave]);
+    return p ? (valorDe(p) as T) : padrao;
+  } catch (erro) {
+    console.warn(`Configuração "${chave}" indisponível, usando o padrão:`, (erro as Error).message);
+    return padrao;
+  }
+}
+
+/** Grava valores já conferidos por `validarValor`. Só atualiza chaves que existem. */
+export async function salvarParametros(valores: Record<string, string>) {
+  for (const [chave, valor] of Object.entries(valores)) {
+    await executar('UPDATE parametros SET valor = ? WHERE chave = ?', [valor, chave]);
+  }
+}
 
 // Falas do período voltam para a seleção. Fica de fora quem já tem citação publicada ou descartada:
 // o admin já decidiu e a seleção não mexeria nela. Devolve quantas voltaram.

@@ -4,13 +4,17 @@ import { rotuloTexto } from '@/app/Card';
 import { type Citacao, type Tema, dataDaFala, linkNoPonto } from '@/lib/dados';
 import { linksDeCompartilhamento } from '@/lib/compartilhar.mjs';
 import { URL_SITE } from '@/lib/site';
-import { MAX_ITENS, naJanela } from '@/lib/vistos.mjs';
+import { lerParametro } from '@/lib/dados';
+import { JANELA_DIAS, MAX_ITENS, naJanela } from '@/lib/vistos.mjs';
 import type { Story } from './tipos';
 
-export function montarStories(citacoes: Citacao[], temas: Tema[], agora = Date.now()): Story[] {
+/** Dias da janela de novidades: configuração `stories_dias` do painel (/admin/configuracoes). */
+export const diasDasNovidades = () => lerParametro('stories_dias', JANELA_DIAS);
+
+export function montarStories(citacoes: Citacao[], temas: Tema[], dias: number, agora = Date.now()): Story[] {
   const nomes = new Map(temas.map((t) => [t.slug, t.nome]));
   return citacoes
-    .filter((c) => c.status === 'publicada' && naJanela(c.publicadaEm, agora))
+    .filter((c) => c.status === 'publicada' && naJanela(c.data, agora, dias))
     .sort((a, b) => b.publicadaEm - a.publicadaEm)
     .slice(0, MAX_ITENS)
     .map((c) => ({

@@ -1,6 +1,6 @@
 'use client';
-// Faixa de novidades do feed: uma rodinha por parlamentar com citação publicada nos últimos 14 dias
-// que este navegador ainda não viu. Sem novidade, vira "Você está em dia · Rever".
+// Faixa de novidades do feed: uma rodinha por parlamentar com citação publicada de fala dos últimos
+// `stories_dias` dias (configuração do painel; pela data da fala) que este navegador ainda não viu. Sem novidade, vira "Você está em dia · Rever".
 // Só aparece depois de montar no navegador (o servidor não sabe o que foi visto).
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { agrupar, separar } from '@/lib/vistos.mjs';
@@ -24,7 +24,8 @@ function emSequencia(vistas: Story[]): Grupo[] {
 
 const primeiroNome = (nome: string) => nome.split(' ').filter((p) => !/^(prof|dr|dra|pr|cel)\.?$/i.test(p))[0] ?? nome;
 
-export function Novidades({ stories }: { stories: Story[] }) {
+// `dias`: a mesma janela usada no servidor (configuração `stories_dias`), para o navegador não cortar diferente.
+export function Novidades({ stories, dias }: { stories: Story[]; dias: number }) {
   const vistos = useVistos();
   // O leitor recebe uma foto da sequência ao abrir: marcar como vista durante a leitura não pode
   // tirar a rodinha de baixo do leitor.
@@ -33,9 +34,9 @@ export function Novidades({ stories }: { stories: Story[] }) {
 
   const { grupos, vistas } = useMemo(() => {
     if (!vistos) return { grupos: [], vistas: [] };
-    const s = separar(stories, vistos, Date.now());
+    const s = separar(stories, vistos, Date.now(), dias);
     return { grupos: agrupar(s.novas), vistas: s.vistas };
-  }, [stories, vistos]);
+  }, [stories, vistos, dias]);
 
   const fechar = useCallback(() => {
     setAberto(null);

@@ -23,6 +23,8 @@ export const AVISOS = {
   'teste-ok': { texto: 'O motor respondeu. Veja o resultado no painel.', tipo: 'sucesso' },
   'teste-erro': { texto: 'O teste do motor falhou. Veja o motivo no painel.', tipo: 'erro' },
   'preco-salvo': { texto: 'Preço salvo. O custo das chamadas sem preço desse modelo foi recalculado.', tipo: 'sucesso' },
+  'configuracoes-salvas': { texto: 'Configurações salvas.', tipo: 'sucesso' },
+  'configuracao-invalida': { texto: 'Nada foi salvo: há um valor inválido. Confira o campo marcado.', tipo: 'erro' },
   'preco-invalido': { texto: 'Preço inválido: informe números maiores ou iguais a zero.', tipo: 'erro' },
 } as const satisfies Record<string, { texto: string; tipo: 'sucesso' | 'info' | 'erro' }>;
 

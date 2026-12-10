@@ -12,6 +12,8 @@ import {
 } from '@/lib/dados';
 import { type Motor, dispararExecucao, testarMotor } from '@/lib/robo';
 import { excluirDescartadas, marcarParaReanalise, publicarPendentes, salvarPrecoIa } from '@/lib/dados';
+import { carregarParametros, salvarParametros } from '@/lib/dados';
+import { validarValor } from '@/lib/parametros.mjs';
 import { CONFIG_PADRAO } from '@/scripts/execucao.mjs';
 import { MODELO_VALIDO, MOTORES } from '@/scripts/ia.mjs';
 import { PARALELO_MAX } from '@/scripts/selecao.mjs';
@@ -199,4 +201,18 @@ export async function salvarPrecoIaAcao(form: FormData) {
   await salvarPrecoIa(motor, modelo, { entrada, entradaCache, saida });
   revalidatePath('/admin/robo');
   redirect(comAviso(destino, 'preco-salvo'));
+}
+
+// Configurações do site: confere todos os campos antes de gravar; um inválido e nada é salvo.
+export async function salvarConfiguracoes(form: FormData) {
+  await exigirAdmin();
+  const valores: Record<string, string> = {};
+  for (const p of await carregarParametros()) {
+    const r = validarValor(p, form.get(`p:${p.chave}`) as string | null);
+    if (!r.ok) redirect(comAviso(`/admin/configuracoes?erro=${encodeURIComponent(p.chave)}`, 'configuracao-invalida'));
+    valores[p.chave] = r.valor;
+  }
+  await salvarParametros(valores);
+  revalidatePath('/', 'layout');
+  redirect(comAviso('/admin/configuracoes', 'configuracoes-salvas'));
 }

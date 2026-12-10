@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { DESCRICAO_SITE, NOME_SITE, OG_BASE, URL_SITE } from '@/lib/site';
 import { SCRIPT_TEMA, SeletorTema } from './componentes/SeletorTema';
 import { Simbolo } from './componentes/Simbolo';
+import { NavPublica } from './componentes/NavPublica';
 import './globals.css';
 
 // Baixadas no build e servidas pelo próprio site: o visitante não faz pedido ao Google.
@@ -37,7 +38,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>
       <body
-        className="min-h-screen bg-base-200 font-sans text-base-content antialiased max-md:has-[#nav-admin-movel]:pb-16"
+        className="min-h-screen bg-base-200 font-sans text-base-content antialiased max-md:has-[#nav-admin-movel]:pb-16 max-md:has-[#nav-publica-movel]:pb-16"
         suppressHydrationWarning
       >
         {/* Faixa com as cores das duas Casas. */}
@@ -53,6 +54,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 Tribuna
               </Link>
             </div>
+            <NavPublica />
             <div className="flex items-center gap-1">
               <Link href="/sobre" className="btn btn-ghost btn-sm">Sobre</Link>
               <SeletorTema />

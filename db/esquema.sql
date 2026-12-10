@@ -87,6 +87,32 @@ CREATE TABLE IF NOT EXISTS configuracoes (
   atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- Configurações do site editáveis pelo admin (/admin/configuracoes): o formulário é montado a partir
+-- daqui (nome, descrição, tipo, limites). Cada item é definido abaixo, no código: `npm run banco`
+-- cria o que faltar e atualiza nome/descrição/tipo/limites, sem tocar no valor escolhido pelo admin.
+-- Regras de tipo e conversão em lib/parametros.mjs.
+CREATE TABLE IF NOT EXISTS parametros (
+  chave         VARCHAR(60)  PRIMARY KEY,
+  nome          VARCHAR(120) NOT NULL,
+  descricao     VARCHAR(500) NOT NULL DEFAULT '',
+  tipo          ENUM('numero', 'texto', 'texto_longo', 'booleano') NOT NULL,
+  valor         TEXT         NOT NULL,
+  padrao        TEXT         NOT NULL,
+  minimo        INT          NULL,
+  maximo        INT          NULL,
+  unidade       VARCHAR(30)  NULL,
+  ordem         SMALLINT     NOT NULL DEFAULT 0,
+  atualizado_em DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO parametros (chave, nome, descricao, tipo, valor, padrao, minimo, maximo, unidade, ordem) VALUES
+  ('stories_dias', 'Dias das novidades (stories)',
+   'Falas dos últimos N dias (pela data da fala, em dias de Brasília) aparecem nas novidades do topo do feed. Com 1, entram as falas de hoje e de ontem.',
+   'numero', '14', '14', 1, 365, 'dias', 10)
+AS novo ON DUPLICATE KEY UPDATE
+  nome = novo.nome, descricao = novo.descricao, tipo = novo.tipo, padrao = novo.padrao,
+  minimo = novo.minimo, maximo = novo.maximo, unidade = novo.unidade, ordem = novo.ordem;
+
 -- Cada rodada de coleta + seleção (manual, agendada ou pelo terminal). Horários em Brasília.
 CREATE TABLE IF NOT EXISTS execucoes (
   id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
