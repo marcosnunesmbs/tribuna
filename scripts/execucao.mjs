@@ -82,7 +82,7 @@ export async function abrirExecucao(db, { origem, dias, motor, modelo, limite, p
         aoAvancar: (c) => { placar.falas_lidas = c.lidas; placar.falas_novas = c.novas; },
       });
       await selecionar(db, {
-        motor, modelo, limite, paralelo, log,
+        motor, modelo, limite, paralelo, log, execucaoId: id,
         aoAvancar: (s) => {
           placar.analisadas = s.analisadas;
           placar.citacoes_novas = s.novas;

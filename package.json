@@ -9,7 +9,7 @@
     "banco": "node scripts/banco.mjs",
     "migrar": "node scripts/migrar-json.mjs",
     "importar": "node scripts/importar.mjs",
-    "test": "node --test scripts/extrair.test.mjs lib/compartilhar.test.mjs lib/estatisticas.test.mjs lib/vistos.test.mjs"
+    "test": "node --test scripts/extrair.test.mjs lib/compartilhar.test.mjs lib/estatisticas.test.mjs lib/vistos.test.mjs scripts/custo.test.mjs scripts/selecao.test.mjs"
   },
   "dependencies": {
     "mysql2": "^3.26.2",

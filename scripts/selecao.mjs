@@ -2,7 +2,9 @@
 // Só vira citação (pendente, para o admin revisar) o que existe palavra por palavra na transcrição.
 // Trecho da IA que não bate é descartado (uma nova tentativa, avisando a IA; depois, desiste).
 import { conferirResposta, escolherTrecho, idCitacao, montarPrompt } from './extrair.mjs';
+import { formatarUsd } from './custo.mjs';
 import { perguntar, rotuloMotor } from './ia.mjs';
+import { carregarPrecos, gravarUso } from './uso-ia.mjs';
 
 export async function carregarTemasAtivos(db) {
   const [linhas] = await db.query(
@@ -17,18 +19,31 @@ export async function carregarTemasAtivos(db) {
 
 // Pergunta ao motor e confere. Devolve o resultado de conferirResposta.
 // Exportada para o botão "Testar" do painel.
-export async function analisar(fala, temas, { motor, modelo }) {
+// `aoUsar(uso)` é chamado depois de cada pergunta à IA (inclusive a segunda tentativa), com o uso
+// devolvido pelo motor ou null: a primeira chamada já foi paga mesmo que a segunda falhe.
+// `pergunta` só muda nos testes (motor falso).
+/**
+ * @param {any} fala
+ * @param {any[]} temas
+ * @param {{ motor: string, modelo?: string, aoUsar?: (uso: any) => unknown, pergunta?: Function }} opcoes
+ */
+export async function analisar(fala, temas, { motor, modelo, aoUsar = () => {}, pergunta = perguntar }) {
   const slugs = temas.map((t) => t.slug);
   if (motor === 'palavras-chave') {
     const e = escolherTrecho(fala.transcricao, temas);
     return e ? { tipo: 'citacao', ...e, motivo: '' } : { tipo: 'nada', motivo: 'Nenhuma frase com palavra-chave de tema ativo.' };
   }
   const prompt = montarPrompt(fala, temas);
-  const primeira = conferirResposta(await perguntar(motor, modelo, prompt), fala.transcricao, slugs);
+  const pedir = async (texto) => {
+    const { resposta, uso } = await pergunta(motor, modelo, texto);
+    await aoUsar(uso);
+    return resposta;
+  };
+  const primeira = conferirResposta(await pedir(prompt), fala.transcricao, slugs);
   if (primeira.tipo !== 'rejeitada') return primeira;
   const aviso = `\n\nATENÇÃO: sua resposta anterior não aparece literalmente na fala:\n«${primeira.trechoIa}»\n` +
     'Copie o trecho exatamente como está escrito entre <<<FALA e FALA>>>, sem mudar nenhum caractere.';
-  return conferirResposta(await perguntar(motor, modelo, prompt + aviso), fala.transcricao, slugs);
+  return conferirResposta(await pedir(prompt + aviso), fala.transcricao, slugs);
 }
 
 export const PARALELO_MAX = 5;
@@ -39,6 +54,7 @@ export const PARALELO_MAX = 5;
 // roda em paralelo; as gravações no banco passam uma de cada vez (a conexão é uma só).
 export async function selecionar(db, {
   motor, modelo, limite = 40, paralelo = 1, log = console.log, deveParar = () => false, aoAvancar = () => {},
+  execucaoId = null,
 } = {}) {
   const rotulo = rotuloMotor(motor, modelo);
   // Atualiza os contadores antes de cada registro: o painel lê os dois juntos.
@@ -70,6 +86,10 @@ export async function selecionar(db, {
     : Math.min(falas.length, Math.max(1, Math.min(PARALELO_MAX, Math.trunc(Number(paralelo)) || 1)));
   log(`Seleção com ${rotulo}: ${falas.length} falas nesta rodada (${resto} sem análise no total)` +
     (trabalhadores > 1 ? `, ${trabalhadores} em paralelo.` : '.'));
+
+  // Preços buscados uma vez por execução (catálogo e preço manual), só para motor com IA.
+  const precos = motor === 'palavras-chave' || !falas.length ? {} : await carregarPrecos(db, motor, modelo, log);
+  const gasto = { chamadas: 0, custo: 0, semPreco: 0 };
 
   const marcar = (falaId, nota) =>
     db.execute('UPDATE falas SET analisada_em = NOW(), analise_motor = ?, analise_nota = ? WHERE id = ?',
@@ -144,7 +164,17 @@ export async function selecionar(db, {
       }
       let r;
       try {
-        r = await analisar(fala, temas, { motor, modelo });
+        // Cada chamada à IA grava o uso na fila de gravações; falha ali é só aviso.
+        const aoUsar = (uso) =>
+          emSerie(() => gravarUso(db, { execucaoId, falaId: fala.id, motor, modelo, uso, precos }))
+            .then((g) => {
+              if (!g) return;
+              gasto.chamadas++;
+              if (g.custo == null) gasto.semPreco++;
+              else gasto.custo += g.custo;
+            })
+            .catch((e) => log(`AVISO: uso da IA não gravado (${fala.parlamentar} ${fala.data}): ${e.message}`));
+        r = await analisar(fala, temas, { motor, modelo, aoUsar });
         errosSeguidos = 0;
       } catch (e) {
         // Falha do motor (rede, cota, CLI): a fala continua sem análise e entra na próxima rodada.
@@ -169,5 +199,11 @@ export async function selecionar(db, {
   if (falha) throw falha.reason;
   aoAvancar(placar);
   log(`Seleção: ${placar.analisadas} analisadas, ${placar.novas} citações novas, ${placar.rejeitadas} descartadas por não serem literais, ${placar.erros} erros.`);
+  if (gasto.chamadas) {
+    log(gasto.semPreco === gasto.chamadas
+      ? `Custo da IA: ${gasto.chamadas} chamadas, todas sem preço.`
+      : `Custo da IA: ${formatarUsd(gasto.custo)} em ${gasto.chamadas} chamadas` +
+        (gasto.semPreco ? ` (${gasto.semPreco} sem preço).` : '.'));
+  }
   return placar;
 }

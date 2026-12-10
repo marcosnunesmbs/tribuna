@@ -22,13 +22,15 @@ export const AVISOS = {
   'reanalise-agendada': { texto: 'Falas devolvidas à seleção. Entram quando a execução atual terminar ou na próxima.', tipo: 'info' },
   'teste-ok': { texto: 'O motor respondeu. Veja o resultado no painel.', tipo: 'sucesso' },
   'teste-erro': { texto: 'O teste do motor falhou. Veja o motivo no painel.', tipo: 'erro' },
+  'preco-salvo': { texto: 'Preço salvo. O custo das chamadas sem preço desse modelo foi recalculado.', tipo: 'sucesso' },
+  'preco-invalido': { texto: 'Preço inválido: informe números maiores ou iguais a zero.', tipo: 'erro' },
 } as const satisfies Record<string, { texto: string; tipo: 'sucesso' | 'info' | 'erro' }>;
 
 export type CodigoAviso = keyof typeof AVISOS;
 
-// Acrescenta ?aviso= a um caminho interno, mantendo os outros parâmetros.
+// Acrescenta ?aviso= a um caminho interno, mantendo os outros parâmetros e a âncora (#).
 export function comAviso(caminho: string, aviso: CodigoAviso) {
   const url = new URL(caminho, 'http://interno');
   url.searchParams.set('aviso', aviso);
-  return `${url.pathname}${url.search}`;
+  return `${url.pathname}${url.search}${url.hash}`;
 }

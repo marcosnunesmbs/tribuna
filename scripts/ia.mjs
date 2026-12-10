@@ -59,7 +59,8 @@ export async function situacaoMotores() {
 
 export const rotuloMotor = (motor, modelo) => (motor === 'palavras-chave' ? motor : `${motor}/${modelo || 'padrão'}`);
 
-// Chama a IA. Devolve o objeto já lido do JSON (ainda não conferido).
+// Chama a IA. Devolve { resposta, uso }: a resposta já lida do JSON (ainda não conferida) e o uso
+// normalizado { entrada, entradaCache, saida, raciocinio, custo, idExterno } (null se o motor não informa).
 export async function perguntar(motor, modelo, prompt) {
   const m = MOTORES[motor];
   if (!m || m.tipo === 'interno') throw new Error(`Motor sem IA: ${motor}`);
@@ -71,6 +72,9 @@ export async function perguntar(motor, modelo, prompt) {
   if (motor === 'claude') return claude(mod, prompt);
   return antigravity(mod, prompt);
 }
+
+// Contagem de tokens: inteiro >= 0 (campo ausente vira 0).
+const inteiro = (v) => Math.max(0, Math.trunc(Number(v)) || 0);
 
 // ---------- APIs ----------
 
@@ -127,7 +131,16 @@ async function gemini(modelo, prompt) {
   );
   const texto = r.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('');
   if (!texto) throw new Error(`Gemini sem resposta (${r.candidates?.[0]?.finishReason ?? r.promptFeedback?.blockReason ?? 'motivo desconhecido'}).`);
-  return extrairJson(texto);
+  // promptTokenCount já inclui o que veio do cache. Sem custo: calculado pelo catálogo (custo.mjs).
+  const u = r.usageMetadata;
+  const uso = u
+    ? {
+      entrada: inteiro(u.promptTokenCount), entradaCache: inteiro(u.cachedContentTokenCount),
+      saida: inteiro(u.candidatesTokenCount), raciocinio: inteiro(u.thoughtsTokenCount),
+      custo: null, idExterno: r.responseId ?? null,
+    }
+    : null;
+  return { resposta: extrairJson(texto), uso };
 }
 
 async function openrouter(modelo, prompt) {
@@ -145,11 +158,23 @@ async function openrouter(modelo, prompt) {
       messages: [{ role: 'user', content: prompt }],
       response_format: { type: 'json_schema', json_schema: { name: 'citacao', strict: true, schema: ESQUEMA_RESPOSTA } },
       temperature: 0.2,
+      usage: { include: true }, // garante usage.cost na resposta
     },
   );
   const texto = r.choices?.[0]?.message?.content;
   if (!texto) throw new Error(`OpenRouter sem resposta${r.error?.message ? `: ${r.error.message}` : '.'}`);
-  return extrairJson(texto);
+  const u = r.usage;
+  const uso = u
+    ? {
+      entrada: inteiro(u.prompt_tokens), entradaCache: inteiro(u.prompt_tokens_details?.cached_tokens),
+      // completion_tokens já inclui o raciocínio; separado aqui para não cobrar duas vezes.
+      saida: Math.max(0, inteiro(u.completion_tokens) - inteiro(u.completion_tokens_details?.reasoning_tokens)),
+      raciocinio: inteiro(u.completion_tokens_details?.reasoning_tokens),
+      custo: Number.isFinite(Number(u.cost)) && u.cost != null ? Number(u.cost) : null,
+      idExterno: r.id ?? null,
+    }
+    : null;
+  return { resposta: extrairJson(texto), uso };
 }
 
 // ---------- Linha de comando ----------
@@ -202,7 +227,18 @@ async function claude(modelo, prompt) {
       throw new Error(`claude terminou com código ${r.codigo}: ${(r.erro || r.saida).slice(0, 300)}`);
     }
     if (j.is_error) throw new Error(`claude: ${String(j.result ?? j.subtype).slice(0, 300)}`);
-    return j.structured_output ?? extrairJson(j.result);
+    // input_tokens não inclui o cache no formato da Anthropic: soma para ficar como os outros.
+    const u = j.usage;
+    const cache = inteiro(u?.cache_read_input_tokens);
+    const uso = u
+      ? {
+        entrada: inteiro(u.input_tokens) + inteiro(u.cache_creation_input_tokens) + cache, entradaCache: cache,
+        saida: inteiro(u.output_tokens), raciocinio: 0,
+        custo: Number.isFinite(Number(j.total_cost_usd)) && j.total_cost_usd != null ? Number(j.total_cost_usd) : null,
+        idExterno: j.session_id ?? null,
+      }
+      : null;
+    return { resposta: j.structured_output ?? extrairJson(j.result), uso };
   });
 }
 
@@ -222,7 +258,7 @@ async function antigravity(modelo, prompt) {
       throw new Error(`agy terminou com código ${r.codigo}: ${(r.erro || r.saida).slice(0, 300)}`);
     }
     if (j.status !== 'SUCCESS') throw new Error(`agy: ${String(j.error || j.status).slice(0, 300)}`);
-    return j.structured_output ?? extrairJson(j.response);
+    return { resposta: j.structured_output ?? extrairJson(j.response), uso: null }; // a CLI não informa uso
   });
 }
 
@@ -264,12 +300,22 @@ async function modelosGemini() {
     .map((m) => ({ id: m.name.replace(/^models\//, ''), nome: m.displayName ?? '' }));
 }
 
+// Catálogo público do OpenRouter (modelos e preços), guardado 1 h em memória. Serve à lista de
+// modelos do painel e ao custo do Gemini (custo.mjs). Lança erro se não conseguir buscar.
+let catalogoGuardado = null;
+export async function catalogoOpenrouter() {
+  if (catalogoGuardado && Date.now() - catalogoGuardado.quando < 3_600_000) return catalogoGuardado.dados;
+  const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`catálogo do OpenRouter respondeu HTTP ${r.status}`);
+  const dados = (await r.json()).data;
+  if (!Array.isArray(dados) || !dados.length) throw new Error('catálogo do OpenRouter vazio');
+  catalogoGuardado = { dados, quando: Date.now() };
+  return dados;
+}
+
 // Lista pública do OpenRouter; só modelos que aceitam resposta em JSON estruturado.
 async function modelosOpenrouter() {
-  const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(20_000) });
-  if (!r.ok) return [];
-  const j = await r.json();
-  return (j.data ?? [])
+  return (await catalogoOpenrouter())
     .filter((m) => m.supported_parameters?.some((p) => p === 'structured_outputs' || p === 'response_format'))
     .map((m) => {
       const preco = Number(m.pricing?.prompt) * 1e6;

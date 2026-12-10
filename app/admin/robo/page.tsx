@@ -1,11 +1,14 @@
 import { exigirAdmin } from '@/lib/admin';
-import { type Execucao, carregarRobo } from '@/lib/dados';
+import { type Execucao, carregarRobo, custoDasExecucoes, painelCusto } from '@/lib/dados';
+import { diaEmBrasilia } from '@/lib/estatisticas.mjs';
+import { formatarUsd } from '@/scripts/custo.mjs';
 import { CONFIG_PADRAO } from '@/scripts/execucao.mjs';
 import { MOTORES, listarModelos, situacaoMotores } from '@/scripts/ia.mjs';
 import { PARALELO_MAX } from '@/scripts/selecao.mjs';
 import { BotaoEnviar } from '../../componentes/BotaoEnviar';
 import { executarAgora, reanalisar, salvarRobo, testarMotorAcao } from '../acoes';
 import { Atualizar } from './Atualizar';
+import { PERIODOS_CUSTO, PainelCusto, type PeriodoCusto } from './PainelCusto';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Robô e IA' };
@@ -27,15 +30,31 @@ function duracao(e: Execucao) {
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
-export default async function Robo() {
+// Custo de uma execução: soma das chamadas; "—" quando não chamou IA paga.
+function CustoExecucao({ c }: { c?: { custo: number; chamadas: number; semPreco: number } }) {
+  if (!c) return <span className="text-base-content/50" title="Sem chamadas à IA registradas">Custo —</span>;
+  const tudoSemPreco = c.semPreco === c.chamadas;
+  return (
+    <span className="tabular-nums" title={`${c.chamadas} chamadas à IA${c.semPreco ? `, ${c.semPreco} sem preço` : ''}`}>
+      Custo <b>{tudoSemPreco ? 'sem preço' : formatarUsd(c.custo)}</b>
+      {c.semPreco > 0 && !tudoSemPreco && <span className="text-warning"> (+{c.semPreco} sem preço)</span>}
+    </span>
+  );
+}
+
+export default async function Robo({ searchParams }: { searchParams: Promise<{ custo?: string }> }) {
   await exigirAdmin();
+  const pedido = (await searchParams).custo;
+  const periodo: PeriodoCusto = PERIODOS_CUSTO.includes(pedido as PeriodoCusto) ? (pedido as PeriodoCusto) : '30';
   const comModelos = Object.keys(MOTORES).filter((id) => MOTORES[id as keyof typeof MOTORES].tipo !== 'interno');
-  const [{ config, execucoes, rodando, proxima, semAnalise, teste }, situacao, listas] = await Promise.all([
+  const [{ config, execucoes, rodando, proxima, semAnalise, teste }, situacao, listas, custo] = await Promise.all([
     carregarRobo(CONFIG_PADRAO),
     situacaoMotores(),
     // Sugestões para o campo de modelo (guardadas por 1 h em ia.mjs).
     Promise.all(comModelos.map(async (id) => [id, await listarModelos(id)] as const)).then(Object.fromEntries),
+    painelCusto(periodo === 'tudo' ? null : Number(periodo), diaEmBrasilia()),
   ]);
+  const custoExecucao = await custoDasExecucoes(execucoes.map((e) => e.id));
   const atual = rodando ? execucoes.find((e) => e.status === 'rodando') : undefined;
 
   return (
@@ -108,12 +127,12 @@ export default async function Robo() {
               return (
                 <div key={id} className={`rounded-box border p-3 ${config.motor === id ? 'border-primary' : 'border-base-300'}`}>
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex flex-1 cursor-pointer items-center gap-3">
+                    <label className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">
                       <input type="radio" name="motor" value={id} defaultChecked={config.motor === id} className="radio radio-primary radio-sm" />
                       <span className="font-medium">{m.nome}</span>
                       {s.disponivel
                         ? <span className="badge badge-success badge-soft badge-sm">disponível</span>
-                        : <span className="badge badge-ghost badge-sm">{s.motivo}</span>}
+                        : <span className="badge badge-ghost badge-sm h-auto whitespace-normal">{s.motivo}</span>}
                     </label>
                     {m.tipo !== 'interno' && (
                       <input
@@ -199,6 +218,8 @@ export default async function Robo() {
         </div>
       </form>
 
+      <PainelCusto p={custo} periodo={periodo} />
+
       {/* Histórico */}
       <section className="flex flex-col gap-2">
         <h2 className="font-serif text-xl font-bold">Execuções recentes</h2>
@@ -214,6 +235,7 @@ export default async function Robo() {
                 {e.rejeitadas > 0 && <> · {e.rejeitadas} descartadas</>}
                 {e.erros > 0 && <span className="text-error"> · {e.erros} erros</span>}
               </span>
+              <CustoExecucao c={custoExecucao.get(e.id)} />
               <span className="text-base-content/50">{duracao(e)}</span>
             </summary>
             <div className="collapse-content">

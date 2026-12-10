@@ -11,7 +11,7 @@ import {
   carregarRobo, guardarTesteMotor, salvarConfigRobo,
 } from '@/lib/dados';
 import { type Motor, dispararExecucao, testarMotor } from '@/lib/robo';
-import { excluirDescartadas, marcarParaReanalise, publicarPendentes } from '@/lib/dados';
+import { excluirDescartadas, marcarParaReanalise, publicarPendentes, salvarPrecoIa } from '@/lib/dados';
 import { CONFIG_PADRAO } from '@/scripts/execucao.mjs';
 import { MODELO_VALIDO, MOTORES } from '@/scripts/ia.mjs';
 import { PARALELO_MAX } from '@/scripts/selecao.mjs';
@@ -176,4 +176,27 @@ export async function reanalisar(form: FormData) {
   const r = await dispararExecucao('manual', { dias: 1 });
   revalidatePath('/admin/robo');
   redirect(comAviso('/admin/robo', r === 'iniciada' ? 'reanalise-iniciada' : 'reanalise-agendada'));
+}
+
+// Preço por milhão de tokens para um modelo sem preço (ou para corrigir o preço manual).
+export async function salvarPrecoIaAcao(form: FormData) {
+  await exigirAdmin();
+  const destino = voltar(form, '/admin/robo');
+  const motor = texto(form, 'motor');
+  const modelo = texto(form, 'modelo');
+  const numero = (k: string) => {
+    const v = texto(form, k).replace(',', '.');
+    return v === '' ? NaN : Number(v);
+  };
+  const entrada = numero('entrada');
+  const saida = numero('saida');
+  const cacheBruto = texto(form, 'entrada_cache');
+  const entradaCache = cacheBruto === '' ? entrada : numero('entrada_cache');
+  const valido = (n: number) => Number.isFinite(n) && n >= 0 && n < 10_000;
+  if (!(motor in MOTORES) || !modelo || !MODELO_VALIDO.test(modelo) || ![entrada, saida, entradaCache].every(valido)) {
+    redirect(comAviso(destino, 'preco-invalido'));
+  }
+  await salvarPrecoIa(motor, modelo, { entrada, entradaCache, saida });
+  revalidatePath('/admin/robo');
+  redirect(comAviso(destino, 'preco-salvo'));
 }

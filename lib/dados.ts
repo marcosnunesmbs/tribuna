@@ -605,3 +605,136 @@ export async function painelEstatisticas(dias: number, hoje: string): Promise<Pa
     ufs: ufs.map((l) => ({ ...l, total: Number(l.total) })),
   };
 }
+
+// ---------- Custo da IA (tabelas uso_ia e precos_ia; regras em scripts/custo.mjs) ----------
+
+export type CustoModelo = {
+  motor: string;
+  modelo: string;
+  chamadas: number;
+  entrada: number;
+  saida: number; // saída + raciocínio
+  custo: number;
+  semPreco: number; // chamadas sem preço
+  origens: string[]; // api, tabela, manual
+  preco: { entrada: number; entradaCache: number; saida: number } | null; // manual, US$ por milhão
+};
+
+export type PainelCusto = {
+  dias: number | null; // null = tudo
+  inicio: string | null; // AAAA-MM-DD
+  hoje: string;
+  custo: number;
+  chamadas: number;
+  testes: number; // custo das chamadas de "Testar motor"
+  entrada: number;
+  entradaCache: number;
+  saida: number;
+  semPreco: number;
+  publicadas: number; // citações publicadas das falas analisadas no período
+  porDia: { dia: string; custo: number; chamadas: number }[];
+  porModelo: CustoModelo[];
+};
+
+// O período vai até o fim de `hoje` (Brasília); criado_em é gravado em horário de Brasília.
+export async function painelCusto(dias: number | null, hoje: string): Promise<PainelCusto> {
+  const inicio = dias ? somarDias(hoje, -(dias - 1)) : null;
+  const filtro = inicio ? 'u.criado_em >= ? AND u.criado_em < ?' : 'u.criado_em < ?';
+  const valores = inicio ? [`${inicio} 00:00:00`, `${somarDias(hoje, 1)} 00:00:00`] : [`${somarDias(hoje, 1)} 00:00:00`];
+
+  const [totais, porDia, porModelo, publicadas] = await Promise.all([
+    consultar<Record<string, string | null>>(
+      `SELECT COUNT(*) AS chamadas, SUM(u.custo_usd) AS custo, SUM(CASE WHEN u.teste THEN u.custo_usd END) AS testes,
+              SUM(u.entrada) AS entrada, SUM(u.entrada_cache) AS entradaCache, SUM(u.saida + u.raciocinio) AS saida,
+              SUM(u.custo_usd IS NULL) AS semPreco
+         FROM uso_ia u WHERE ${filtro}`,
+      valores,
+    ),
+    consultar<{ dia: string; custo: string | null; chamadas: number }>(
+      `SELECT DATE_FORMAT(u.criado_em, '%Y-%m-%d') AS dia, SUM(u.custo_usd) AS custo, COUNT(*) AS chamadas
+         FROM uso_ia u WHERE ${filtro} GROUP BY dia ORDER BY dia`,
+      valores,
+    ),
+    consultar<Record<string, string | number | null>>(
+      `SELECT u.motor, u.modelo, COUNT(*) AS chamadas, SUM(u.entrada) AS entrada, SUM(u.saida + u.raciocinio) AS saida,
+              COALESCE(SUM(u.custo_usd), 0) AS custo, SUM(u.custo_usd IS NULL) AS semPreco,
+              GROUP_CONCAT(DISTINCT CASE WHEN u.custo_usd IS NOT NULL THEN u.custo_origem END) AS origens,
+              p.entrada AS pEntrada, p.entrada_cache AS pCache, p.saida AS pSaida
+         FROM uso_ia u LEFT JOIN precos_ia p ON p.motor = u.motor AND p.modelo = u.modelo
+        WHERE ${filtro}
+        GROUP BY u.motor, u.modelo, p.entrada, p.entrada_cache, p.saida
+        ORDER BY custo DESC, chamadas DESC`,
+      valores,
+    ),
+    // Citações hoje publicadas das falas que a IA analisou no período (fora os testes).
+    consultar<{ n: number }>(
+      `SELECT COUNT(DISTINCT c.id) AS n FROM citacoes c
+        WHERE c.status = 'publicada'
+          AND c.fala_id IN (SELECT u.fala_id FROM uso_ia u WHERE NOT u.teste AND u.fala_id IS NOT NULL AND ${filtro})`,
+      valores,
+    ),
+  ]);
+  const t = totais[0] ?? {};
+  return {
+    dias,
+    inicio,
+    hoje,
+    custo: Number(t.custo ?? 0),
+    chamadas: Number(t.chamadas ?? 0),
+    testes: Number(t.testes ?? 0),
+    entrada: Number(t.entrada ?? 0),
+    entradaCache: Number(t.entradaCache ?? 0),
+    saida: Number(t.saida ?? 0),
+    semPreco: Number(t.semPreco ?? 0),
+    publicadas: Number(publicadas[0]?.n ?? 0),
+    porDia: porDia.map((l) => ({ dia: l.dia, custo: Number(l.custo ?? 0), chamadas: Number(l.chamadas) })),
+    porModelo: porModelo.map((l) => ({
+      motor: String(l.motor),
+      modelo: String(l.modelo),
+      chamadas: Number(l.chamadas),
+      entrada: Number(l.entrada),
+      saida: Number(l.saida),
+      custo: Number(l.custo),
+      semPreco: Number(l.semPreco),
+      origens: l.origens ? String(l.origens).split(',') : [],
+      preco: l.pEntrada == null
+        ? null
+        : { entrada: Number(l.pEntrada), entradaCache: Number(l.pCache), saida: Number(l.pSaida) },
+    })),
+  };
+}
+
+// Custo de cada execução da lista (soma das chamadas dela).
+export async function custoDasExecucoes(ids: number[]) {
+  const mapa = new Map<number, { custo: number; chamadas: number; semPreco: number }>();
+  if (!ids.length) return mapa;
+  const linhas = await consultar<{ id: number; custo: string | null; chamadas: number; semPreco: string }>(
+    `SELECT execucao_id AS id, SUM(custo_usd) AS custo, COUNT(*) AS chamadas, SUM(custo_usd IS NULL) AS semPreco
+       FROM uso_ia WHERE execucao_id IN (${ids.map(() => '?').join(',')}) GROUP BY execucao_id`,
+    ids,
+  );
+  for (const l of linhas) {
+    mapa.set(Number(l.id), { custo: Number(l.custo ?? 0), chamadas: Number(l.chamadas), semPreco: Number(l.semPreco) });
+  }
+  return mapa;
+}
+
+// Preço do admin (US$ por milhão). Recalcula as chamadas sem preço e as já calculadas pelo preço
+// manual daquele modelo; nunca as com custo da API ou do catálogo.
+export async function salvarPrecoIa(motor: string, modelo: string, preco: { entrada: number; entradaCache: number; saida: number }) {
+  await executar(
+    `INSERT INTO precos_ia (motor, modelo, entrada, entrada_cache, saida) VALUES (?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE entrada = VALUES(entrada), entrada_cache = VALUES(entrada_cache), saida = VALUES(saida)`,
+    [motor, modelo, preco.entrada, preco.entradaCache, preco.saida],
+  );
+  const porToken = { entrada: preco.entrada / 1e6, cache: preco.entradaCache / 1e6, saida: preco.saida / 1e6 };
+  const r = await executar(
+    `UPDATE uso_ia
+        SET custo_usd = ((entrada - LEAST(entrada_cache, entrada)) * ? + LEAST(entrada_cache, entrada) * ? + (saida + raciocinio) * ?),
+            custo_origem = 'manual', preco = ?
+      WHERE motor = ? AND modelo = ? AND custo_origem IN ('sem_preco', 'manual')`,
+    [porToken.entrada, porToken.cache, porToken.saida,
+      JSON.stringify({ ...porToken, raciocinio: porToken.saida, faixas: [] }), motor, modelo],
+  );
+  return r.affectedRows;
+}

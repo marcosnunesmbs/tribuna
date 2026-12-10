@@ -97,6 +97,15 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     (`marcarParaReanalise`), menos as de citação já decidida.
   - Modelos sugeridos no painel (`listarModelos`): `agy models`, lista pública do OpenRouter (só com
     saída estruturada), API do Gemini (com chave) e apelidos fixos do Claude Code (sem comando de lista).
+  - Custo da IA: `perguntar` devolve `{ resposta, uso }`; `analisar` chama `aoUsar(uso)` a cada pergunta
+    (inclusive a segunda tentativa) e cada chamada vira uma linha em `uso_ia` (`scripts/uso-ia.mjs`, via
+    `emSerie`; falha só gera aviso). Origem do custo, nessa ordem: `api` (OpenRouter `usage.cost`, Claude
+    Code `total_cost_usd`), `manual` (preço do admin em `precos_ia`, US$/milhão), `tabela` (catálogo
+    público do OpenRouter, `google/<modelo>` para o Gemini, com faixa de prompt longo), `sem_preco`.
+    O preço usado fica congelado na linha; salvar preço manual recalcula só as `sem_preco`/`manual`.
+    Cálculo puro em `scripts/custo.mjs` (testado). Catálogo em memória por 1 h (`catalogoOpenrouter`).
+    "Testar motor" grava com `teste = TRUE`. Painel: seção "Custo da IA" em `/admin/robo` (`?custo=7|30|90|tudo`).
+    Antigravity não informa uso; palavras-chave não grava nada.
   - `scripts/importar.mjs`: terminal. `lib/robo.ts`: disparo manual, teste de motor e agendador
     (ligado em `instrumentation.ts`, confere a cada minuto). Painel em `/admin/robo`.
   - Esses módulos recebem a conexão pronta e não importam `conexao.mjs` (o `new URL(..., import.meta.url)`

@@ -106,6 +106,42 @@ CREATE TABLE IF NOT EXISTS execucoes (
   KEY inicio (inicio)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- Uma linha por chamada à IA (Gemini, OpenRouter, Claude Code). execucao_id NULL = teste do motor.
+-- entrada inclui entrada_cache. custo_origem: api (devolvido pela API), tabela (catálogo do
+-- OpenRouter), manual (preço do admin), sem_preco. preco: US$ por token usado no cálculo.
+-- Sem chave estrangeira: o histórico de custo fica mesmo se a fala ou a execução sumir.
+CREATE TABLE IF NOT EXISTS uso_ia (
+  id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  execucao_id    INT UNSIGNED NULL,
+  teste          BOOLEAN NOT NULL DEFAULT FALSE,
+  fala_id        INT UNSIGNED NULL,
+  motor          VARCHAR(30) NOT NULL,
+  modelo         VARCHAR(120) NOT NULL,
+  entrada        INT UNSIGNED NOT NULL DEFAULT 0,
+  entrada_cache  INT UNSIGNED NOT NULL DEFAULT 0,
+  saida          INT UNSIGNED NOT NULL DEFAULT 0,
+  raciocinio     INT UNSIGNED NOT NULL DEFAULT 0,
+  custo_usd      DECIMAL(14,8) NULL,
+  custo_origem   ENUM('api', 'tabela', 'manual', 'sem_preco') NOT NULL,
+  preco          JSON NULL,
+  id_externo     VARCHAR(120) NULL,
+  criado_em      DATETIME NOT NULL,
+  KEY criado_em (criado_em),
+  KEY execucao (execucao_id),
+  KEY modelo_origem (motor, modelo, custo_origem)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Preço informado pelo admin para modelo sem preço na API nem no catálogo. US$ por milhão de tokens.
+CREATE TABLE IF NOT EXISTS precos_ia (
+  motor          VARCHAR(30) NOT NULL,
+  modelo         VARCHAR(120) NOT NULL,
+  entrada        DECIMAL(12,6) NOT NULL,
+  entrada_cache  DECIMAL(12,6) NOT NULL,
+  saida          DECIMAL(12,6) NOT NULL,
+  atualizado_em  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (motor, modelo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- Etapa 5 (Bluesky, Telegram). Ainda sem uso.
 CREATE TABLE IF NOT EXISTS publicacoes (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

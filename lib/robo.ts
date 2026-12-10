@@ -5,8 +5,12 @@ import mysql from 'mysql2/promise';
 import { abrirExecucao, lerConfig, minutosDesdeUltima } from '@/scripts/execucao.mjs';
 import { analisar, carregarTemasAtivos } from '@/scripts/selecao.mjs';
 import { MOTORES, rotuloMotor } from '@/scripts/ia.mjs';
+import { formatarUsd } from '@/scripts/custo.mjs';
+import { carregarPrecos, gravarUso } from '@/scripts/uso-ia.mjs';
 
 export type Motor = keyof typeof MOTORES;
+
+type Uso = { entrada: number; entradaCache: number; saida: number; raciocinio: number; custo: number | null; idExterno: string | null };
 
 // Resultado de analisar() (scripts/selecao.mjs), que o TypeScript não deduz do JavaScript.
 type Analise =
@@ -67,13 +71,34 @@ export async function testarMotor(motor: Motor, modelo: string) {
   const inicio = Date.now();
   try {
     const temas = await carregarTemasAtivos(db);
-    const r = (await analisar(FALA_TESTE, temas, { motor, modelo })) as Analise;
+    // O teste também paga a IA: grava o uso como teste (sem execução) e mostra o custo.
+    const avisos: string[] = [];
+    const precos = motor === 'palavras-chave' ? {} : await carregarPrecos(db, motor, modelo, (t: string) => avisos.push(t));
+    const gasto = { chamadas: 0, entrada: 0, saida: 0, custo: 0, semPreco: false };
+    const aoUsar = async (uso: Uso | null) => {
+      if (!uso) return;
+      gasto.chamadas++;
+      gasto.entrada += uso.entrada;
+      gasto.saida += uso.saida + uso.raciocinio;
+      try {
+        const g = await gravarUso(db, { teste: true, motor, modelo, uso, precos });
+        if (g?.custo == null) gasto.semPreco = true;
+        else gasto.custo += g.custo;
+      } catch {
+        // gravação do uso nunca derruba o teste
+      }
+    };
+    const r = (await analisar(FALA_TESTE, temas, { motor, modelo, aoUsar })) as Analise;
     const ms = Date.now() - inicio;
-    const mensagem = r.tipo === 'citacao'
+    const custo = gasto.chamadas
+      ? ` · ${gasto.entrada} tokens de entrada, ${gasto.saida} de saída, ` +
+        (gasto.semPreco ? 'sem preço (informe o preço do modelo no painel de custo)' : formatarUsd(gasto.custo))
+      : '';
+    const mensagem = (r.tipo === 'citacao'
       ? `Respondeu em ${(ms / 1000).toFixed(1)} s com trecho literal: “${r.trecho}” [${r.temas.join(', ')}]`
       : r.tipo === 'nada'
         ? `Respondeu em ${(ms / 1000).toFixed(1)} s, sem trecho: ${r.motivo}`
-        : `Respondeu em ${(ms / 1000).toFixed(1)} s, mas o trecho não era literal (seria descartado).`;
+        : `Respondeu em ${(ms / 1000).toFixed(1)} s, mas o trecho não era literal (seria descartado).`) + custo;
     return { ok: r.tipo !== 'rejeitada', mensagem, motor: rotuloMotor(motor, modelo) };
   } catch (e) {
     return { ok: false, mensagem: (e as Error).message.slice(0, 400), motor: rotuloMotor(motor, modelo) };
