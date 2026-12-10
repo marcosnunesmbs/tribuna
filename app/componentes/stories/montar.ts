@@ -1,0 +1,32 @@
+// Servidor: escolhe as citações da janela de novidades e monta o que o leitor de stories usa.
+// O navegador decide o que é novo cruzando com a lista de vistas dele (lib/vistos.mjs).
+import { rotuloTexto } from '@/app/Card';
+import { type Citacao, type Tema, dataDaFala, linkNoPonto } from '@/lib/dados';
+import { linksDeCompartilhamento } from '@/lib/compartilhar.mjs';
+import { URL_SITE } from '@/lib/site';
+import { MAX_ITENS, naJanela } from '@/lib/vistos.mjs';
+import type { Story } from './tipos';
+
+export function montarStories(citacoes: Citacao[], temas: Tema[], agora = Date.now()): Story[] {
+  const nomes = new Map(temas.map((t) => [t.slug, t.nome]));
+  return citacoes
+    .filter((c) => c.status === 'publicada' && naJanela(c.publicadaEm, agora))
+    .sort((a, b) => b.publicadaEm - a.publicadaEm)
+    .slice(0, MAX_ITENS)
+    .map((c) => ({
+      id: c.id,
+      parlamentarId: c.parlamentarId,
+      casa: c.casa,
+      parlamentar: c.parlamentar,
+      partido: c.partido,
+      uf: c.uf,
+      data: c.data,
+      quando: dataDaFala(c),
+      publicadaEm: c.publicadaEm,
+      trecho: c.trecho,
+      temas: c.temas.map((slug) => ({ slug, nome: nomes.get(slug) ?? slug })),
+      fonte: c.linkTranscricao ? { href: c.linkTranscricao, rotulo: rotuloTexto(c) } : null,
+      video: c.linkTrechoVideo ?? linkNoPonto(c),
+      links: linksDeCompartilhamento(c, URL_SITE),
+    }));
+}

@@ -4,3 +4,6 @@ data/citacoes.json
 .env*
 next-env.d.ts
 _to_delete/
+!.env.example
+
+*.tsbuildinfo

@@ -1,26 +1,95 @@
-:root { --fundo:#f6f5f1; --cartao:#fff; --texto:#1d1c1a; --suave:#66625a; --borda:#e3e0d8; --destaque:#8a2d1c; }
-@media (prefers-color-scheme: dark) {
-  :root { --fundo:#161513; --cartao:#201e1b; --texto:#ece9e2; --suave:#a39e93; --borda:#35322d; --destaque:#f0957f; }
+@import 'tailwindcss';
+
+/* Só os temas do Tribuna; nenhum tema pronto do daisyUI entra no CSS. */
+@plugin 'daisyui' {
+  themes: false;
 }
-* { box-sizing: border-box; }
-body { margin:0; background:var(--fundo); color:var(--texto); font:16px/1.55 system-ui, sans-serif; color-scheme: light dark; }
-header, main, footer { max-width:720px; margin:0 auto; padding:16px; }
-header { display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px solid var(--borda); }
-footer { color:var(--suave); font-size:13px; }
-a { color:var(--destaque); }
-.marca { font:700 24px Georgia, serif; text-decoration:none; color:var(--texto); }
-.filtros { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:8px; }
-.filtros label { display:flex; flex-direction:column; font-size:12px; color:var(--suave); gap:3px; }
-.filtros .larga { grid-column:1 / -1; }
-input, select, button { font:inherit; font-size:14px; padding:8px; border:1px solid var(--borda); border-radius:8px; background:var(--cartao); color:var(--texto); width:100%; }
-.botoes { display:flex; gap:10px; align-items:end; }
-button { background:var(--destaque); color:var(--fundo); border:0; cursor:pointer; }
-article { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:18px; margin-bottom:14px; overflow-wrap:anywhere; }
-blockquote { margin:0 0 12px; font:19px/1.5 Georgia, serif; }
-article p { margin:6px 0 0; }
-.autor, .contagem { color:var(--suave); font-size:14px; }
-.temas { display:flex; flex-wrap:wrap; gap:6px; }
-.temas a { font-size:12px; padding:2px 10px; border:1px solid var(--borda); border-radius:99px; text-decoration:none; }
-.acoes { display:flex; flex-wrap:wrap; gap:18px; font-size:14px; }
-.aviso { border:1px dashed var(--destaque); border-radius:8px; padding:10px 12px; font-size:14px; }
-.paginas { display:flex; justify-content:space-between; }
+
+/*
+  Paleta das duas Casas: verde Câmara (primária) e azul Senado (secundária),
+  com um dourado discreto de destaque. Contraste de texto conferido (WCAG AA ou melhor).
+*/
+
+/* Claro: é o padrão. */
+@plugin 'daisyui/theme' {
+  name: 'claro';
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f3f5f7;
+  --color-base-300: #dce2e8;
+  --color-base-content: #13202e;
+  --color-primary: #0b6b3a;
+  --color-primary-content: #ffffff;
+  --color-secondary: #0a3d7a;
+  --color-secondary-content: #ffffff;
+  --color-accent: #d9a72b;
+  --color-accent-content: #13202e;
+  --color-neutral: #13202e;
+  --color-neutral-content: #f3f5f7;
+  --color-info: #0a3d7a;
+  --color-info-content: #ffffff;
+  --color-success: #0b6b3a;
+  --color-success-content: #ffffff;
+  --color-warning: #b7791f;
+  --color-warning-content: #13202e;
+  --color-error: #b42318;
+  --color-error-content: #ffffff;
+  --radius-selector: 1rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Escuro: vale também no "Automático" com o sistema escuro. */
+@plugin 'daisyui/theme' {
+  name: 'escuro';
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #15202b;
+  --color-base-200: #0e161f;
+  --color-base-300: #283646;
+  --color-base-content: #e5ecf2;
+  --color-primary: #4cc38a;
+  --color-primary-content: #0e161f;
+  --color-secondary: #8ab8f7;
+  --color-secondary-content: #0e161f;
+  --color-accent: #e5c04a;
+  --color-accent-content: #0e161f;
+  --color-neutral: #e5ecf2;
+  --color-neutral-content: #0e161f;
+  --color-info: #8ab8f7;
+  --color-info-content: #0e161f;
+  --color-success: #4cc38a;
+  --color-success-content: #0e161f;
+  --color-warning: #f2c14e;
+  --color-warning-content: #0e161f;
+  --color-error: #ff8a80;
+  --color-error-content: #0e161f;
+  --radius-selector: 1rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Fontes carregadas em app/layout.tsx (next/font: servidas pelo próprio site). */
+@theme {
+  --font-sans: var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--fonte-citacao), Georgia, 'Times New Roman', serif;
+}
+
+/* Trecho destacado dentro do parágrafo. */
+mark {
+  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  color: inherit;
+  padding: 1px 0;
+  border-radius: 2px;
+}

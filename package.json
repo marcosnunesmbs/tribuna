@@ -6,19 +6,27 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "banco": "node scripts/banco.mjs",
+    "migrar": "node scripts/migrar-json.mjs",
     "importar": "node scripts/importar.mjs",
-    "test": "node --test scripts/extrair.test.mjs"
+    "test": "node --test scripts/extrair.test.mjs lib/compartilhar.test.mjs lib/estatisticas.test.mjs lib/vistos.test.mjs"
   },
   "dependencies": {
+    "mysql2": "^3.26.2",
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "daisyui": "5.8.3",
+    "tailwindcss": "4.3.3",
     "typescript": "^5.9"
   },
-  "engines": { "node": ">=20.9" }
+  "engines": {
+    "node": ">=20.12"
+  }
 }

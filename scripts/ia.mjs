@@ -1,0 +1,298 @@
+// Motores que escolhem o trecho. Cada um recebe o prompt e devolve o objeto da resposta
+// (formato ESQUEMA_RESPOSTA); quem confere se o trecho é literal é conferirResposta (extrair.mjs).
+//
+//   palavras-chave  sem IA (escolherTrecho)
+//   gemini          API do Google, chave em GEMINI_API_KEY
+//   openrouter      API do OpenRouter, chave em OPENROUTER_API_KEY
+//   claude          Claude Code instalado na máquina (`claude`), só em ambiente local
+//   agy             Antigravity instalado na máquina (`agy`), só em ambiente local
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ESQUEMA_RESPOSTA, extrairJson } from './extrair.mjs';
+
+export const MOTORES = {
+  'palavras-chave': { nome: 'Palavras-chave (sem IA)', tipo: 'interno', modeloPadrao: '' },
+  gemini: { nome: 'Gemini (Google)', tipo: 'api', chave: 'GEMINI_API_KEY', modeloPadrao: 'gemini-2.5-flash' },
+  openrouter: { nome: 'OpenRouter', tipo: 'api', chave: 'OPENROUTER_API_KEY', modeloPadrao: 'google/gemini-2.5-flash' },
+  claude: { nome: 'Claude Code (local)', tipo: 'cli', comando: 'claude', modeloPadrao: 'haiku' },
+  agy: { nome: 'Antigravity (local)', tipo: 'cli', comando: 'agy', modeloPadrao: '' },
+};
+
+// Nome de modelo: vai como argumento (sem shell) ou na URL. O OpenRouter usa "~" em apelidos.
+export const MODELO_VALIDO = /^[\w.:/@~-]{0,100}$/;
+
+// Linha de comando só em ambiente local: em produção, só com IA_CLI=1.
+export const cliLiberada = () => process.env.NODE_ENV !== 'production' || process.env.IA_CLI === '1';
+
+const cacheCli = new Map();
+// O comando existe e responde? Guarda a resposta por 5 minutos.
+export async function cliInstalada(comando) {
+  const guardado = cacheCli.get(comando);
+  if (guardado && Date.now() - guardado.quando < 300_000) return guardado.ok;
+  const ok = await rodar(comando, ['--version'], { timeoutMs: 15_000 }).then((r) => r.codigo === 0, () => false);
+  cacheCli.set(comando, { ok, quando: Date.now() });
+  return ok;
+}
+
+// Situação de cada motor, para o painel: { disponivel, motivo }.
+/** @returns {Promise<Record<string, { disponivel: boolean, motivo: string }>>} */
+export async function situacaoMotores() {
+  /** @type {Record<string, { disponivel: boolean, motivo: string }>} */
+  const saida = {};
+  for (const [id, m] of Object.entries(MOTORES)) {
+    if (m.tipo === 'interno') saida[id] = { disponivel: true, motivo: '' };
+    else if (m.tipo === 'api') {
+      saida[id] = process.env[m.chave]
+        ? { disponivel: true, motivo: '' }
+        : { disponivel: false, motivo: `Defina ${m.chave} no .env.local` };
+    } else if (!cliLiberada()) saida[id] = { disponivel: false, motivo: 'Só em ambiente local (ou com IA_CLI=1)' };
+    else {
+      saida[id] = (await cliInstalada(m.comando))
+        ? { disponivel: true, motivo: '' }
+        : { disponivel: false, motivo: `Comando "${m.comando}" não encontrado nesta máquina` };
+    }
+  }
+  return saida;
+}
+
+export const rotuloMotor = (motor, modelo) => (motor === 'palavras-chave' ? motor : `${motor}/${modelo || 'padrão'}`);
+
+// Chama a IA. Devolve o objeto já lido do JSON (ainda não conferido).
+export async function perguntar(motor, modelo, prompt) {
+  const m = MOTORES[motor];
+  if (!m || m.tipo === 'interno') throw new Error(`Motor sem IA: ${motor}`);
+  const mod = (modelo || m.modeloPadrao).trim();
+  if (!MODELO_VALIDO.test(mod)) throw new Error('Nome de modelo inválido.');
+  if (motor === 'gemini') return gemini(mod, prompt);
+  if (motor === 'openrouter') return openrouter(mod, prompt);
+  if (!cliLiberada()) throw new Error('Motores de linha de comando só rodam em ambiente local.');
+  if (motor === 'claude') return claude(mod, prompt);
+  return antigravity(mod, prompt);
+}
+
+// ---------- APIs ----------
+
+async function postar(url, cabecalhos, corpo, { tentativas = 3 } = {}) {
+  for (let i = 1; ; i++) {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...cabecalhos },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (r.ok) return r.json();
+    // Google e OpenRouter mandam { error: { message } }; o resto vira uma linha só, curta.
+    const bruto = await r.text();
+    let texto;
+    try {
+      texto = JSON.parse(bruto).error?.message ?? bruto;
+    } catch {
+      texto = bruto;
+    }
+    texto = String(texto).replace(/\s+/g, ' ').trim().slice(0, 300);
+    // Limite de uso ou instabilidade: espera e tenta de novo.
+    if (i < tentativas && (r.status === 429 || r.status >= 500)) {
+      await new Promise((ok) => setTimeout(ok, 15_000 * i));
+      continue;
+    }
+    throw new Error(`HTTP ${r.status}: ${texto}`);
+  }
+}
+
+// O Gemini usa um subconjunto do OpenAPI no lugar do JSON Schema.
+const ESQUEMA_GEMINI = {
+  type: 'OBJECT',
+  properties: {
+    relevante: { type: 'BOOLEAN' },
+    trecho: { type: 'STRING' },
+    temas: { type: 'ARRAY', items: { type: 'STRING' } },
+    motivo: { type: 'STRING' },
+  },
+  required: ['relevante', 'trecho', 'temas', 'motivo'],
+  propertyOrdering: ['relevante', 'trecho', 'temas', 'motivo'],
+};
+
+async function gemini(modelo, prompt) {
+  const chave = process.env.GEMINI_API_KEY;
+  if (!chave) throw new Error('GEMINI_API_KEY não definida.');
+  const r = await postar(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
+    { 'x-goog-api-key': chave },
+    {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: ESQUEMA_GEMINI, temperature: 0.2 },
+    },
+  );
+  const texto = r.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('');
+  if (!texto) throw new Error(`Gemini sem resposta (${r.candidates?.[0]?.finishReason ?? r.promptFeedback?.blockReason ?? 'motivo desconhecido'}).`);
+  return extrairJson(texto);
+}
+
+async function openrouter(modelo, prompt) {
+  const chave = process.env.OPENROUTER_API_KEY;
+  if (!chave) throw new Error('OPENROUTER_API_KEY não definida.');
+  const r = await postar(
+    'https://openrouter.ai/api/v1/chat/completions',
+    {
+      authorization: `Bearer ${chave}`,
+      'X-Title': 'Tribuna',
+      ...(process.env.SITE_URL ? { 'HTTP-Referer': process.env.SITE_URL } : {}),
+    },
+    {
+      model: modelo,
+      messages: [{ role: 'user', content: prompt }],
+      response_format: { type: 'json_schema', json_schema: { name: 'citacao', strict: true, schema: ESQUEMA_RESPOSTA } },
+      temperature: 0.2,
+    },
+  );
+  const texto = r.choices?.[0]?.message?.content;
+  if (!texto) throw new Error(`OpenRouter sem resposta${r.error?.message ? `: ${r.error.message}` : '.'}`);
+  return extrairJson(texto);
+}
+
+// ---------- Linha de comando ----------
+
+// Roda um comando sem shell, com tempo-limite. Devolve { codigo, saida, erro }.
+function rodar(comando, args, { cwd, entrada, timeoutMs = 300_000 } = {}) {
+  return new Promise((resolver, rejeitar) => {
+    const p = spawn(comando, args, { cwd, windowsHide: true, stdio: [entrada == null ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+    let saida = '';
+    let erro = '';
+    const relogio = setTimeout(() => {
+      p.kill();
+      rejeitar(new Error(`"${comando}" passou de ${Math.round(timeoutMs / 1000)} s sem responder.`));
+    }, timeoutMs);
+    p.stdout.on('data', (d) => (saida += d));
+    p.stderr.on('data', (d) => (erro += d));
+    p.on('error', (e) => {
+      clearTimeout(relogio);
+      rejeitar(e.code === 'ENOENT' ? new Error(`Comando "${comando}" não encontrado.`) : e);
+    });
+    p.on('close', (codigo) => {
+      clearTimeout(relogio);
+      resolver({ codigo, saida, erro });
+    });
+    if (entrada != null) p.stdin.end(entrada);
+  });
+}
+
+// Cada chamada roda numa pasta vazia e temporária: a CLI não vê o projeto nem arquivos de ninguém.
+async function emPastaVazia(f) {
+  const pasta = await mkdtemp(join(tmpdir(), 'tribuna-ia-'));
+  try {
+    return await f(pasta);
+  } finally {
+    await rm(pasta, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+// Claude Code: prompt pela entrada padrão, sem ferramentas, sem guardar sessão.
+async function claude(modelo, prompt) {
+  return emPastaVazia(async (cwd) => {
+    const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(ESQUEMA_RESPOSTA),
+      '--no-session-persistence', '--tools', ''];
+    if (modelo) args.push('--model', modelo);
+    const r = await rodar('claude', args, { cwd, entrada: prompt });
+    let j;
+    try {
+      j = JSON.parse(r.saida);
+    } catch {
+      throw new Error(`claude terminou com código ${r.codigo}: ${(r.erro || r.saida).slice(0, 300)}`);
+    }
+    if (j.is_error) throw new Error(`claude: ${String(j.result ?? j.subtype).slice(0, 300)}`);
+    return j.structured_output ?? extrairJson(j.result);
+  });
+}
+
+// Antigravity: o -p exige o texto na linha de comando, que no Windows tem limite de tamanho.
+// Por isso a fala vai num arquivo da pasta temporária e o prompt manda ler o arquivo.
+async function antigravity(modelo, prompt) {
+  return emPastaVazia(async (cwd) => {
+    await writeFile(join(cwd, 'entrada.md'), prompt, 'utf8');
+    const args = ['--output-format', 'json', '--json-schema', JSON.stringify(ESQUEMA_RESPOSTA)];
+    if (modelo) args.push('--model', modelo);
+    args.push('-p=Leia o arquivo entrada.md desta pasta e siga as instruções dele. Não crie nem altere arquivos.');
+    const r = await rodar('agy', args, { cwd });
+    let j;
+    try {
+      j = JSON.parse(r.saida);
+    } catch {
+      throw new Error(`agy terminou com código ${r.codigo}: ${(r.erro || r.saida).slice(0, 300)}`);
+    }
+    if (j.status !== 'SUCCESS') throw new Error(`agy: ${String(j.error || j.status).slice(0, 300)}`);
+    return j.structured_output ?? extrairJson(j.response);
+  });
+}
+
+// ---------- Modelos (preenchimento automático no painel) ----------
+// Cada lista fica guardada por 1 hora. Falhou? Devolve [] e o campo continua livre para digitar.
+
+// O Claude Code não tem comando que liste modelos: aceita apelidos e nomes completos.
+const MODELOS_CLAUDE = [
+  { id: 'haiku', nome: 'Haiku (apelido, mais rápido e barato)' },
+  { id: 'sonnet', nome: 'Sonnet (apelido)' },
+  { id: 'opus', nome: 'Opus (apelido, mais caro)' },
+  { id: 'claude-haiku-5-5', nome: 'Claude Haiku 5.5' },
+  { id: 'claude-sonnet-5-5', nome: 'Claude Sonnet 5.5' },
+  { id: 'claude-opus-5-5', nome: 'Claude Opus 5.5' },
+  { id: 'claude-fable-5-2', nome: 'Claude Fable 5.2' },
+];
+
+async function modelosAgy() {
+  const r = await rodar('agy', ['models'], { timeoutMs: 60_000 });
+  if (r.codigo !== 0) return [];
+  return r.saida
+    .split(/\r?\n/)
+    .map((l) => l.split('\t'))
+    .filter((p) => p.length >= 2 && /^[\w.:/@-]+$/.test(p[0].trim()))
+    .map(([id, nome]) => ({ id: id.trim(), nome: nome.trim() }));
+}
+
+async function modelosGemini() {
+  const chave = process.env.GEMINI_API_KEY;
+  if (!chave) return [];
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {
+    headers: { 'x-goog-api-key': chave },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!r.ok) return [];
+  const j = await r.json();
+  return (j.models ?? [])
+    .filter((m) => m.supportedGenerationMethods?.includes('generateContent') && /gemini/i.test(m.name))
+    .map((m) => ({ id: m.name.replace(/^models\//, ''), nome: m.displayName ?? '' }));
+}
+
+// Lista pública do OpenRouter; só modelos que aceitam resposta em JSON estruturado.
+async function modelosOpenrouter() {
+  const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) return [];
+  const j = await r.json();
+  return (j.data ?? [])
+    .filter((m) => m.supported_parameters?.some((p) => p === 'structured_outputs' || p === 'response_format'))
+    .map((m) => {
+      const preco = Number(m.pricing?.prompt) * 1e6;
+      return { id: m.id, nome: `${m.name ?? m.id}${Number.isFinite(preco) ? ` · US$ ${preco.toFixed(2)}/M entrada` : ''}` };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+const cacheModelos = new Map();
+/** @returns {Promise<{ id: string, nome: string }[]>} */
+export async function listarModelos(motor) {
+  const guardado = cacheModelos.get(motor);
+  if (guardado && Date.now() - guardado.quando < 3_600_000) return guardado.lista;
+  let lista = [];
+  try {
+    if (motor === 'claude') lista = MODELOS_CLAUDE;
+    else if (motor === 'agy') lista = cliLiberada() ? await modelosAgy() : [];
+    else if (motor === 'gemini') lista = await modelosGemini();
+    else if (motor === 'openrouter') lista = await modelosOpenrouter();
+  } catch {
+    lista = [];
+  }
+  // Lista vazia não fica guardada: tenta de novo na próxima abertura do painel.
+  if (lista.length) cacheModelos.set(motor, { lista, quando: Date.now() });
+  return lista;
+}

@@ -8,38 +8,152 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
 ## Comandos
 
     npm install
+    npm run banco         # cria tabelas e aplica alterações (db/esquema.sql + ALTERACOES), idempotente
+    npm run migrar        # carga inicial a partir de data/*.json (não duplica)
     npm run dev           # http://localhost:3000
-    npm run importar      # últimos 30 dias; `npm run importar -- 7` para 7
+    npm run importar      # coleta + seleção, últimos 30 dias; `-- 7 --motor=gemini --limite=10`
     npm test              # testes do importador
     npm run build
 
 ## Estrutura
 
-- `app/`: Next.js (App Router). `/` feed, `/citacao/[id]`, `/sobre`. CSS puro em `app/globals.css`.
-- `lib/dados.ts`: única porta de acesso aos dados. `lib/filtros.ts`: filtros do feed.
-- `scripts/extrair.mjs`: funções puras (trecho, temas, sessão). `scripts/importar.mjs`: coleta.
-- `data/`: `parlamentares.json`, `temas.json`, `citacoes.exemplo.json`; `citacoes.json` é gerado (fora do git).
+- `app/`: Next.js (App Router). `/` feed, `/citacao/[id]`, `/sobre`,
+  `/parlamentar/[casa]/[id]` (segmento `{id oficial}-{nome}`: só o id decide; nome errado ou ausente
+  redireciona com 308), `/tema/[slug]`, `/partido/[sigla]` e `/uf/[uf]` (as duas em `app/_grupo/`, pelo
+  partido/UF atual do cadastro; maiúsculas redirecionam com 308). Sem citação publicada, as duas dão 404; desativados com
+  histórico continuam com página. Endereços montados só por `urlParlamentar`/`urlTema`/`urlPartido`/`urlUf` (`lib/site.ts`); nomes dos
+  estados em `lib/ufs.ts`.
+  Lista e paginação reaproveitam `Card` e `app/componentes/Paginacao.tsx`.
+- Novidades (stories) no topo do feed, sem filtro e só na página 1: `app/componentes/stories/`. O servidor
+  manda as publicadas nos últimos 14 dias (`montar.ts`, por `publicadaEm` = `decidido_em`, até 200);
+  o navegador cruza com a lista de vistas e mostra uma rodinha por parlamentar (`Novidades.tsx`) ou
+  "Você está em dia · Rever". Leitor em `<dialog>` (`Leitor.tsx`): tempo de 4 s + 1 s a cada 15
+  caracteres, toque/segurar/arrastar, setas/espaço/Esc, `#stories` no histórico (voltar fecha), sem
+  avanço com movimento reduzido, letra encolhe até caber (nunca corta). Vistas só no `localStorage`
+  (`tribuna:vistos`, até 500; `app/componentes/vistos.tsx`): 2 s no leitor, cartão 60% visível por
+  2 s (`ObservarVisto` no `Card`) ou página da citação aberta. Regras puras em `lib/vistos.mjs` (testadas).
+- SEO: `app/sitemap.ts` (do banco a cada pedido: início, sobre, citações publicadas, parlamentares e
+  temas com citação publicada), anunciado em `app/robots.ts`. Dados estruturados em
+  `app/componentes/JsonLd.tsx` (`Quotation`, `Person`, `CollectionPage`; escapa `<`). O feed declara
+  `/` como canônico e pede `noindex, follow` com filtro ou página > 1.
+- Visual: Tailwind 4 + daisyUI 5 (componentes `btn`, `card`, `alert`, `toast`...). Temas `claro` e
+  `escuro` em `app/globals.css`: `primary` = verde Câmara, `secondary` = azul Senado. Usar as cores
+  do tema (`bg-base-100`, `badge-primary`...), nunca cor fixa. Fontes Source Sans 3 (texto) e
+  Source Serif 4 (citações), via `next/font` em `app/layout.tsx`. Escolha do visitante só no `localStorage` (`app/componentes/SeletorTema.tsx`).
+  Classes de cor montadas por variável (`bg-${x}`) não são geradas: escreva a classe inteira.
+- Tailwind fixado em 4.3.3: a partir da 4.3.4 o `@tailwindcss/node` exige `magic-string` só-ESM,
+  que o Turbopack do Next 16.5 não carrega. Só suba junto com o Next e rode `npm run build`.
+- Toasts do painel: a ação redireciona com `comAviso(url, código)`; textos em `lib/avisos.ts`.
+  Botão de formulário com carregamento: `app/componentes/BotaoEnviar.tsx`.
+- Marca: `app/componentes/Simbolo.tsx` (púlpito-balão, um desenho só para site, favicon e imagens;
+  `SimboloCompacto` no favicon). Imagens geradas com `next/og` (`lib/og.tsx`, fontes em `assets/fontes`):
+  `app/icon.tsx`, `app/apple-icon.tsx`, `app/opengraph-image.tsx`, cartão de cada citação em
+  `app/citacao/[id]/opengraph-image.tsx` (citação inteira, nunca cortada), um para cada parlamentar e
+  tema (`opengraph-image.tsx` nas rotas deles) e `/marca/*.png` para perfis.
+  Meta tags: base em `app/layout.tsx`; `SITE_URL` define os links absolutos (`lib/site.ts`).
+- Compartilhar: `app/componentes/Compartilhar.tsx` (no `Card`): menu `<details>` com links comuns
+  (WhatsApp, Telegram, X, Bluesky, Facebook), Copiar link e Baixar imagem; no celular com
+  `navigator.share`, abre o nativo. Nenhum script de rede social. Textos e links em `lib/compartilhar.mjs`
+  (puro, testado em `lib/compartilhar.test.mjs`): o trecho vai inteiro ou não vai, nunca cortado.
+  X (280, link = 23) e Bluesky (300, link inteiro) caem na forma curta "Nome (PART-UF) na Casa, data:"
+  quando não cabe; Facebook só o link. Todo link leva `?de=` (wa, tg, x, bs, fb, nt, cp); o canônico
+  fica sem. `aoCompartilhar(canal)` é o gancho para estatísticas (vazio por enquanto).
+  Cartão da citação em `imagemDaCitacao` (`lib/og.tsx`): 1200×630 e o quadrado 1080×1080 para baixar
+  (`app/citacao/[id]/quadrado/route.tsx`, `Content-Disposition`), cor da Casa, endereço impresso,
+  `Cache-Control` de 1 h (`CACHE_IMAGEM`).
+- Estatísticas (só admin, `/admin/estatisticas`): tabela `estatisticas_diarias`, só totais por
+  (dia de Brasília, evento, página, alvo, canal); nunca IP, user-agent, cookie nem horário.
+  Eventos: `abertura` (citação, parlamentar `casa:id_oficial`, tema `slug`, partido `sigla`, UF), `compartilhamento` (rede do
+  botão, `imagem`) e `previa` (robô da rede buscando o card, contado em `app/citacao/[id]/opengraph-image.tsx`).
+  O navegador envia por `sendBeacon` para `app/api/evento/route.ts` (`ContarAbertura`, `aoCompartilhar`);
+  origem pela marca `?de=` ou pelo referrer, mapeado no navegador para um rótulo; o leitor de stories
+  conta com a origem `stories` aos 2 s (uma vez por aba, mesma chave da página). Regras puras em
+  `lib/estatisticas.mjs` (testadas); gravação e freio em memória (1/min por IP+chave, IP nunca gravado)
+  em `lib/contagem.ts`. Não contam: robôs, alvo não publicado, recarregar na mesma aba (`sessionStorage`)
+  e o navegador do admin (cookie `tribuna_nao_contar`, gravado no login, renovado pelo painel uma vez
+  por sessão em `app/admin/nao-contar/route.ts` e apagado no logout).
+- Foto do parlamentar: `app/componentes/Avatar.tsx`, URL oficial montada por casa + id oficial, servida
+  pelo otimizador do Next (hosts liberados em `next.config.ts`); sem foto, mostra as iniciais.
+- `app/admin/`: painel (fila, temas, parlamentares). Ações em `app/admin/acoes.ts`; toda página
+  e toda ação chama `exigirAdmin()` (`lib/admin.ts`). Login: senha única em `ADMIN_SENHA`.
+- `lib/dados.ts`: única porta de acesso aos dados no app (MySQL via `mysql2`, `DATABASE_URL`).
+  `lib/filtros.ts`: filtros do feed.
+- Dados só no MySQL; esquema em `db/esquema.sql`. Citação tem `status` (pendente, publicada,
+  descartada). O feed só mostra publicadas. O importador não mexe em citação já decidida.
+- Robô (coleta + seleção), mesmo código no terminal e no site:
+  - A coleta confere partido e UF de cada parlamentar ativo na API da Casa (`/deputados/{id}`,
+    `/senador/{id}.json`) e atualiza se mudou (o nome fica como cadastrado). Falha aí só gera aviso.
+    Cada fala grava `falas.partido`/`uf` na primeira gravação (filiação da época, nunca reescrita); as
+    consultas usam `COALESCE(f.partido, p.partido)`. Cartão, feed e páginas de partido/UF seguem a fala;
+    a página do parlamentar mostra o cadastro atual.
+  - `scripts/coleta.mjs`: grava falas (APIs das Casas). `scripts/selecao.mjs`: escolhe trecho das falas
+    com `analisada_em` NULL. `scripts/ia.mjs`: motores (palavras-chave, gemini, openrouter, claude, agy).
+    `scripts/execucao.mjs`: uma execução = coleta + seleção, registrada em `execucoes`, trava `GET_LOCK`
+    (uma por vez entre processos), configuração em `configuracoes` (chave `robo`).
+  - Análise em paralelo (`paralelo`, 1 a `PARALELO_MAX`=5, no painel ou `--paralelo=`): N trabalhadores
+    puxam falas de uma fila única; só a espera pela IA é paralela, as gravações passam uma de cada vez
+    (`emSerie`), porque a conexão é uma só e tem transação.
+  - A execução só analisa falas novas. "Reanalisar" no painel devolve à seleção as falas de um período
+    (`marcarParaReanalise`), menos as de citação já decidida.
+  - Modelos sugeridos no painel (`listarModelos`): `agy models`, lista pública do OpenRouter (só com
+    saída estruturada), API do Gemini (com chave) e apelidos fixos do Claude Code (sem comando de lista).
+  - `scripts/importar.mjs`: terminal. `lib/robo.ts`: disparo manual, teste de motor e agendador
+    (ligado em `instrumentation.ts`, confere a cada minuto). Painel em `/admin/robo`.
+  - Esses módulos recebem a conexão pronta e não importam `conexao.mjs` (o `new URL(..., import.meta.url)`
+    dele faria o bundler do Next tratar `.env.local` como arquivo).
+  - Claude Code: `claude -p` com prompt pela entrada padrão, `--tools ''`, resposta em `structured_output`.
+    Antigravity: `agy -p=<texto>` exige o texto na linha de comando (limite do Windows), então a fala vai
+    em `entrada.md` numa pasta temporária vazia; resposta em `structured_output`. CLIs só com
+    `NODE_ENV` diferente de production ou `IA_CLI=1`.
+- `scripts/extrair.mjs`: funções puras (trecho, temas, sessão, prompt, conferência literal).
+  `scripts/conexao.mjs`: conexão dos scripts de terminal (carrega `.env.local`).
+- `data/parlamentares.json` e `data/temas.json`: só carga inicial do `npm run migrar`; o app não lê.
+- Variáveis em `.env.local` (modelo em `.env.example`): `DATABASE_URL`, `ADMIN_SENHA`, `SITE_URL`,
+  `GEMINI_API_KEY`, `OPENROUTER_API_KEY` (chaves nunca no banco), `IA_CLI`, `AGENDADOR`.
 - `docs/ESPECIFICACAO.md`: etapas e decisões. Leia antes de começar uma etapa.
 
 ## Regras do produto
 
 - A citação precisa existir palavra por palavra na transcrição oficial. Nunca reescrever,
-  completar ou corrigir o texto, nem quando a IA entrar. Se não bater, descartar.
+  completar ou corrigir o texto da IA. `localizarLiteral` só tolera espaço/quebra de linha e aspas em
+  volta, e grava o texto da transcrição, não o da IA. Se não bater: uma nova tentativa, depois descarta.
 - Não baixar nem publicar vídeo: só texto e link.
 - Dados de exemplo usam sempre parlamentares fictícios. Nunca inventar fala de pessoa real.
-- Nada vai para a internet ou redes sociais sem aprovação de um admin (ainda não implementada).
+- Nada vai para a internet ou redes sociais sem aprovação de um admin (fila em `/admin`).
 - Remover parlamentar ou tema só desativa; o histórico publicado permanece.
 - A IA escolhe apenas entre os temas ativos; não cria temas.
-- O feed não cadastra visitantes nem coleta dados deles.
+- O feed não cadastra visitantes nem coleta dados deles: só totais diários anônimos (estatísticas).
 
 ## API da Câmara (https://dadosabertos.camara.leg.br/api/v2)
 
-- `/deputados/{id}/discursos` traz `transcricao` e `urlTexto`. Em amostra de dez/2026,
-  `urlVideo`, `urlAudio` e `uriEvento` vieram vazios.
-- A sessão é achada por data e hora em `/eventos?...&idOrgao=180` (plenário); `urlRegistro` é o YouTube.
-- O importador só foi testado com resposta simulada. Confirmar com dados reais.
+- `/deputados/{id}/discursos` traz `transcricao` e a hora da fala. `urlVideo`, `urlAudio` e `uriEvento`
+  vêm vazios.
+- `urlTexto` aponta o Diário da Câmara do dia seguinte, que só é publicado dias depois
+  ("Documento não encontrado" até lá). Guardado em `link_diario`, não é o link principal.
+- Link principal do texto: notas taquigráficas (`sitaqweb/TextoHTML.asp`), que existem no mesmo dia.
+  O importador busca em `sitaqweb/resultadoPesquisaDiscursos.asp` por orador e data e casa pela hora.
+- A sessão é achada por data e hora em `/eventos?...&idOrgao=180`; `urlRegistro` é o YouTube.
+- Minutagem: hora da fala menos o início real da transmissão (`startTimestamp` na página do YouTube,
+  em UTC; a fala vem em horário de Brasília). A transmissão começa até ~2 min depois da sessão.
+  Fala antes do início do vídeo fica sem minutagem.
+- A hora da API vem uns 2 min antes da fala real e sem segundos. O vídeo gravado no YouTube pode
+  não ter pedaços da transmissão (`endTimestamp - startTimestamp > lengthSeconds`), e aí a posição
+  pelo relógio erra depois do corte: com mais de 1 min faltando, fica sem minutagem.
+- Vídeo da fala: a página da sessão (`camara.leg.br/evento-legislativo/{id}`) lista um vídeo por
+  orador (`link-trecho-video`, `t` = início exato em ms), cortado pela Câmara. Casado por nome e hora
+  mais próxima (até 10 min); vai em `falas.link_trecho_video` e é o link principal de vídeo.
+  Sai horas depois da sessão: a próxima coleta preenche.
+
+## API do Senado (https://legis.senado.leg.br/dadosabertos)
+
+- Senadores em exercício: `/senador/lista/atual.json` (não busca por nome; filtra-se localmente).
+- Falas: `/senador/{codigo}/discursos.json?dataInicio=AAAAMMDD&dataFim=AAAAMMDD`.
+- Texto integral oficial, em texto puro: `/discurso/texto-integral/{CodigoPronunciamento}`.
+- Não informa a hora da fala nem vídeo: guarda a data (com a hora de abertura da sessão) e
+  `hora_conhecida = false`. Link do texto: `UrlTexto` (página do pronunciamento).
+- Escreve "V. Exa." com espaço; o separador de frases trata inicial maiúscula como abreviação.
 
 ## Planejado (ainda não existe)
 
-Painel `/admin` (parlamentares, temas, fila de aprovação), MySQL, seleção por Gemini,
-Senado e comissões, publicação no Bluesky e Telegram (X opcional). Deploy no Coolify.
+Reprocessar falas ao criar tema, comissões (Câmara e Senado), vídeo do Senado,
+publicação no Bluesky e Telegram (X opcional). Deploy no Coolify.
