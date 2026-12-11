@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { ColunaDireita } from './componentes/ColunaDireita';
 import { ColunaDireitaEsqueleto } from './componentes/Esqueletos';
 import { Moldura } from './componentes/Moldura';
+import { RegistrarSW } from './componentes/RegistrarSW';
 import { SCRIPT_TEMA } from './componentes/SeletorTema';
 import './globals.css';
 
@@ -22,6 +23,8 @@ export const metadata: Metadata = {
   openGraph: { ...OG_BASE, type: 'website', title: NOME_SITE, description: DESCRICAO_SITE },
   twitter: { card: 'summary_large_image', title: NOME_SITE, description: DESCRICAO_SITE },
   formatDetection: { telephone: false },
+  // App instalado no iPhone (Adicionar à Tela de Início). O manifesto está em app/manifest.ts.
+  appleWebApp: { capable: true, title: NOME_SITE, statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {
@@ -44,6 +47,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       >
         {/* A coluna da direita chega em separado: não segura a página enquanto conta os temas em alta. */}
         <Moldura direita={<Suspense fallback={<ColunaDireitaEsqueleto />}><ColunaDireita /></Suspense>}>{children}</Moldura>
+        <RegistrarSW />
       </body>
     </html>
   );

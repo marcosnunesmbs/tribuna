@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sem conexão · Tribuna</title>
+<!-- Página mostrada pelo public/sw.js quando não há rede nem cópia guardada da página pedida.
+     Tudo embutido: não pode depender de nenhum outro arquivo além do ícone guardado na instalação. -->
+<style>
+  :root { --fundo: #f6f5f1; --texto: #13202e; --suave: #4a5a6a; --primaria: #0b6b3a; --primaria-texto: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo: #15202b; --texto: #e5ecf2; --suave: #9fb0c0; --primaria: #4cc38a; --primaria-texto: #0e161f; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px; background: var(--fundo); color: var(--texto);
+    font-family: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center;
+  }
+  main { max-width: 360px; }
+  img { width: 72px; height: 72px; border-radius: 18px; }
+  h1 { font-size: 1.4rem; margin: 20px 0 8px; }
+  p { color: var(--suave); line-height: 1.5; margin: 0 0 24px; }
+  button {
+    font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 10px 24px; cursor: pointer;
+    background: var(--primaria); color: var(--primaria-texto);
+  }
+  button:focus-visible { outline: 2px solid var(--primaria); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icones/192.png" alt="">
+  <h1>Sem conexão</h1>
+  <p>Esta página ainda não foi aberta neste aparelho. As que você já visitou continuam disponíveis sem internet.</p>
+  <button type="button" onclick="location.reload()">Tentar de novo</button>
+</main>
+</body>
+</html>

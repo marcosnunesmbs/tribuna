@@ -78,6 +78,12 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   `app/citacao/[id]/opengraph-image.tsx` (citação inteira, nunca cortada), um para cada parlamentar e
   tema (`opengraph-image.tsx` nas rotas deles) e `/marca/*.png` para perfis.
   Meta tags: base em `app/layout.tsx`; `SITE_URL` define os links absolutos (`lib/site.ts`).
+- PWA (instalável): manifesto em `app/manifest.ts`, ícones 192/512/maskable em `app/icones/[arquivo]/route.tsx`,
+  `appleWebApp` no `app/layout.tsx`. Service worker à mão em `public/sw.js` (sem `next-pwa`/Serwist, que
+  exigem webpack), registrado por `RegistrarSW.tsx` só em produção; `/sw.js` sai sem cache (`next.config.ts`).
+  `/_next/static` e `/icones`: do aparelho primeiro. Páginas: rede primeiro, últimas 50 guardadas para abrir
+  sem internet; sem cópia, `public/offline.html` (tudo embutido). `/admin` e `/api` nunca no cache.
+  Mudou a lógica do `sw.js`? Suba `VERSAO`. Sem notificações push: exigiriam guardar inscrição de cada aparelho.
 - Compartilhar: `app/componentes/Compartilhar.tsx` (no `Card`): menu `<details>` com links comuns
   (WhatsApp, Telegram, X, Bluesky, Facebook), Copiar link e Baixar imagem; no celular com
   `navigator.share`, abre o nativo. Nenhum script de rede social. Textos e links em `lib/compartilhar.mjs`
