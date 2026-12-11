@@ -18,6 +18,9 @@ export const AVISOS = {
   'robo-salvo': { texto: 'Configuração do robô salva.', tipo: 'sucesso' },
   'execucao-iniciada': { texto: 'Execução iniciada. Acompanhe abaixo.', tipo: 'sucesso' },
   'execucao-ocupada': { texto: 'Já há uma execução rodando. Espere ela terminar.', tipo: 'info' },
+  'analise-iniciada': { texto: 'Análise iniciada, sem coleta. Acompanhe abaixo.', tipo: 'sucesso' },
+  'avulsa-iniciada': { texto: 'Execução avulsa iniciada. Acompanhe abaixo.', tipo: 'sucesso' },
+  'avulsa-invalida': { texto: 'Execução avulsa não iniciada: filtros inválidos. Calcule a prévia de novo.', tipo: 'erro' },
   'reanalise-iniciada': { texto: 'Falas devolvidas à seleção. Execução iniciada.', tipo: 'sucesso' },
   'reanalise-agendada': { texto: 'Falas devolvidas à seleção. Entram quando a execução atual terminar ou na próxima.', tipo: 'info' },
   'teste-ok': { texto: 'O motor respondeu. Veja o resultado no painel.', tipo: 'sucesso' },
@@ -26,6 +29,9 @@ export const AVISOS = {
   'configuracoes-salvas': { texto: 'Configurações salvas.', tipo: 'sucesso' },
   'configuracao-invalida': { texto: 'Nada foi salvo: há um valor inválido. Confira o campo marcado.', tipo: 'erro' },
   'preco-invalido': { texto: 'Preço inválido: informe números maiores ou iguais a zero.', tipo: 'erro' },
+  'reset-feito': { texto: 'Dados apagados. Parlamentares, temas e configurações continuam: a próxima execução do robô começa do zero.', tipo: 'sucesso' },
+  'reset-ocupado': { texto: 'Nada foi apagado: o robô está rodando. Espere a execução terminar e tente de novo.', tipo: 'erro' },
+  'reset-nao-confirmado': { texto: 'Nada foi apagado: a frase de confirmação não confere.', tipo: 'erro' },
 } as const satisfies Record<string, { texto: string; tipo: 'sucesso' | 'info' | 'erro' }>;
 
 export type CodigoAviso = keyof typeof AVISOS;

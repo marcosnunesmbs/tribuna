@@ -1,20 +1,22 @@
 import { exigirAdmin } from '@/lib/admin';
-import { type Execucao, carregarRobo, custoDasExecucoes, painelCusto } from '@/lib/dados';
+import { type Execucao, carregarParlamentares, carregarRobo, carregarTemas, custoDasExecucoes, painelCusto } from '@/lib/dados';
 import { diaEmBrasilia } from '@/lib/estatisticas.mjs';
+import { resumoFiltros } from '@/scripts/avulsa.mjs';
 import { formatarUsd } from '@/scripts/custo.mjs';
 import { CONFIG_PADRAO } from '@/scripts/execucao.mjs';
 import { MOTORES, listarModelos, situacaoMotores } from '@/scripts/ia.mjs';
 import { PARALELO_MAX } from '@/scripts/selecao.mjs';
 import { BotaoEnviar } from '../../componentes/BotaoEnviar';
-import { executarAgora, reanalisar, salvarRobo, testarMotorAcao } from '../acoes';
+import { analisarPendentes, executarAgora, reanalisar, salvarRobo, testarMotorAcao } from '../acoes';
 import { Atualizar } from './Atualizar';
+import { ExecucaoAvulsa } from './ExecucaoAvulsa';
 import { PERIODOS_CUSTO, PainelCusto, type PeriodoCusto } from './PainelCusto';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Robô e IA' };
 
 const INTERVALOS = [1, 2, 3, 4, 6, 8, 12, 24, 48];
-const ORIGEM: Record<Execucao['origem'], string> = { manual: 'Manual', agendada: 'Agendada', terminal: 'Terminal' };
+const ORIGEM: Record<Execucao['origem'], string> = { manual: 'Manual', agendada: 'Agendada', terminal: 'Terminal', avulsa: 'Avulsa' };
 const STATUS: Record<Execucao['status'], { rotulo: string; classe: string }> = {
   rodando: { rotulo: 'Rodando', classe: 'badge-info' },
   ok: { rotulo: 'Concluída', classe: 'badge-success' },
@@ -47,12 +49,14 @@ export default async function Robo({ searchParams }: { searchParams: Promise<{ c
   const pedido = (await searchParams).custo;
   const periodo: PeriodoCusto = PERIODOS_CUSTO.includes(pedido as PeriodoCusto) ? (pedido as PeriodoCusto) : '30';
   const comModelos = Object.keys(MOTORES).filter((id) => MOTORES[id as keyof typeof MOTORES].tipo !== 'interno');
-  const [{ config, execucoes, rodando, proxima, semAnalise, teste }, situacao, listas, custo] = await Promise.all([
+  const [{ config, execucoes, rodando, proxima, semAnalise, teste }, situacao, listas, custo, parlamentares, temas] = await Promise.all([
     carregarRobo(CONFIG_PADRAO),
     situacaoMotores(),
     // Sugestões para o campo de modelo (guardadas por 1 h em ia.mjs).
     Promise.all(comModelos.map(async (id) => [id, await listarModelos(id)] as const)).then(Object.fromEntries),
     painelCusto(periodo === 'tudo' ? null : Number(periodo), diaEmBrasilia()),
+    carregarParlamentares(),
+    carregarTemas(),
   ]);
   const custoExecucao = await custoDasExecucoes(execucoes.map((e) => e.id));
   const atual = rodando ? execucoes.find((e) => e.status === 'rodando') : undefined;
@@ -60,6 +64,7 @@ export default async function Robo({ searchParams }: { searchParams: Promise<{ c
   return (
     <div className="flex flex-col gap-6">
       <Atualizar ativo={rodando} />
+      <h1 className="-mb-2 font-serif text-2xl font-bold">Robô e IA</h1>
 
       {/* Execução */}
       <section className="card border border-base-300 bg-base-100">
@@ -109,11 +114,34 @@ export default async function Robo({ searchParams }: { searchParams: Promise<{ c
               <BotaoEnviar className="btn btn-outline" disabled={rodando}>Reanalisar com {config.motor}</BotaoEnviar>
             </div>
           </form>
-          <p className="text-sm text-base-content/70">
-            {semAnalise > 0
-              ? `${semAnalise} ${semAnalise === 1 ? 'fala aguarda' : 'falas aguardam'} análise. Cada execução analisa até ${config.limite}.`
-              : 'Nenhuma fala aguardando análise.'}
-          </p>
+          <ExecucaoAvulsa
+            parlamentares={parlamentares.filter((p) => p.ativo).map((p) => ({
+              valor: `${p.casa}:${p.id}`, nome: p.nome, detalhe: `${p.partido}-${p.uf} · ${p.casa === 'senado' ? 'Senado' : 'Câmara'}`,
+            }))}
+            temas={temas.filter((t) => t.ativo).map((t) => ({ valor: t.slug, nome: t.nome, detalhe: t.tipo === 'projeto' ? 'projeto' : '' }))}
+            motores={Object.entries(MOTORES).map(([id, m]) => ({
+              id, nome: m.nome, disponivel: situacao[id].disponivel, temModelo: m.tipo !== 'interno',
+              modelo: config.modelos[id] ?? '', padrao: m.modeloPadrao,
+            }))}
+            padrao={{
+              motor: config.motor, limite: config.limite, paralelo: config.paralelo,
+              de: diaEmBrasilia(new Date(Date.now() - 29 * 86_400_000)), ate: diaEmBrasilia(),
+            }}
+            paraleloMax={PARALELO_MAX}
+            rodando={rodando}
+          />
+          <form action={analisarPendentes} className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-base-content/70">
+              {semAnalise > 0
+                ? `${semAnalise} ${semAnalise === 1 ? 'fala aguarda' : 'falas aguardam'} análise. Cada execução analisa até ${config.limite}.`
+                : 'Nenhuma fala aguardando análise.'}
+            </p>
+            {semAnalise > 0 && (
+              <BotaoEnviar className="btn btn-sm btn-outline" disabled={rodando} title="Só a análise, sem coletar falas novas">
+                Analisar {Math.min(semAnalise, config.limite)} agora com {config.motor}
+              </BotaoEnviar>
+            )}
+          </form>
         </div>
       </section>
 
@@ -229,7 +257,7 @@ export default async function Robo({ searchParams }: { searchParams: Promise<{ c
             <summary className="collapse-title flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <span className={`badge badge-sm ${STATUS[e.status].classe}`}>{STATUS[e.status].rotulo}</span>
               <span className="font-medium">{quando(e.inicio)}</span>
-              <span className="text-base-content/70">{ORIGEM[e.origem]} · {e.motor} · {e.dias} {e.dias === 1 ? 'dia' : 'dias'}</span>
+              <span className="text-base-content/70">{ORIGEM[e.origem]} · {e.motor} · {e.dias === 0 ? 'só análise' : `${e.dias} ${e.dias === 1 ? 'dia' : 'dias'}`}</span>
               <span className="text-base-content/70">
                 {e.falasLidas} lidos · {e.analisadas} analisadas · <b className="text-base-content">{e.citacoesNovas} citações novas</b>
                 {e.rejeitadas > 0 && <> · {e.rejeitadas} descartadas</>}
@@ -237,6 +265,7 @@ export default async function Robo({ searchParams }: { searchParams: Promise<{ c
               </span>
               <CustoExecucao c={custoExecucao.get(e.id)} />
               <span className="text-base-content/50">{duracao(e)}</span>
+              {e.filtros && <span className="basis-full text-base-content/70">Filtros: {resumoFiltros(e.filtros)}</span>}
             </summary>
             <div className="collapse-content">
               <pre className="max-h-96 overflow-auto rounded-box bg-base-200 p-3 text-xs whitespace-pre-wrap">{e.log || 'Sem registro.'}</pre>

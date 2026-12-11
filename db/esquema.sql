@@ -116,9 +116,10 @@ AS novo ON DUPLICATE KEY UPDATE
 -- Cada rodada de coleta + seleção (manual, agendada ou pelo terminal). Horários em Brasília.
 CREATE TABLE IF NOT EXISTS execucoes (
   id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  origem            ENUM('manual', 'agendada', 'terminal') NOT NULL,
+  origem            ENUM('manual', 'agendada', 'terminal', 'avulsa') NOT NULL,
   motor             VARCHAR(120) NOT NULL,
   dias              SMALLINT UNSIGNED NOT NULL,
+  filtros           JSON NULL, -- só na avulsa: { parlamentares, temas, de, ate }, com nomes para o histórico
   inicio            DATETIME NOT NULL,
   fim               DATETIME NULL,
   status            ENUM('rodando', 'ok', 'erro', 'interrompida') NOT NULL DEFAULT 'rodando',

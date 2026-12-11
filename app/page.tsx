@@ -4,6 +4,7 @@ import { permanentRedirect } from 'next/navigation';
 import { carregar } from '@/lib/dados';
 import { CAMPOS } from '@/lib/filtros';
 import { Card } from './Card';
+import { CarregarMais } from './componentes/CarregarMais';
 import { FocoAoCarregar } from './componentes/FocoAoCarregar';
 import { diasDasNovidades, montarStories } from './componentes/stories/montar';
 import { Novidades } from './componentes/stories/Novidades';
@@ -58,9 +59,7 @@ export default async function Feed({ searchParams }: Props) {
       </div>
       <FocoAoCarregar mostrando={mostrar} />
       {citacoes.length > mostrar ? (
-        <Link href={`/?mostrar=${mostrar + LOTE}`} scroll={false} replace className="btn self-center">
-          Carregar mais
-        </Link>
+        <CarregarMais href={`/?mostrar=${mostrar + LOTE}`} />
       ) : (
         citacoes.length > LOTE && (
           <p className="text-center text-sm text-base-content/60">

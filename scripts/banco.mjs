@@ -84,6 +84,15 @@ const ALTERACOES = [
     },
     sql: [`ALTER TABLE estatisticas_diarias MODIFY pagina ENUM('citacao', 'parlamentar', 'tema', 'partido', 'uf') NOT NULL`],
   },
+  {
+    // Execução avulsa: origem própria e os filtros usados (parlamentares, temas, período).
+    nome: 'execucoes: origem avulsa e filtros',
+    aplicada: (db) => existeColuna(db, 'execucoes', 'filtros'),
+    sql: [
+      `ALTER TABLE execucoes MODIFY origem ENUM('manual', 'agendada', 'terminal', 'avulsa') NOT NULL,
+         ADD COLUMN filtros JSON NULL AFTER dias`,
+    ],
+  },
 ];
 
 async function existeColuna(db, tabela, coluna) {

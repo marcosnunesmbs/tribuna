@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analisar } from './selecao.mjs';
+import { analisar, temasDoPrompt } from './selecao.mjs';
 
 // Parlamentar fictício.
 const FALA = {
@@ -41,4 +41,19 @@ test('analisar: palavras-chave não chama a IA nem avisa uso', async () => {
   const usos = [];
   await analisar(FALA, TEMAS, { motor: 'palavras-chave', aoUsar: (u) => usos.push(u), pergunta: () => assert.fail('chamou a IA') });
   assert.equal(usos.length, 0);
+});
+
+test('temasDoPrompt: sem filtro de tema, todos os ativos; com filtro, só os ativos do filtro', () => {
+  const ativos = [{ slug: 'saude' }, { slug: 'educacao' }, { slug: 'pl-0000-2026' }];
+  const base = { parlamentares: [], de: '2026-01-01', ate: '2026-01-31' };
+  assert.equal(temasDoPrompt(ativos, null), ativos);
+  assert.equal(temasDoPrompt(ativos, { ...base, temas: [] }), ativos);
+  assert.deepEqual(temasDoPrompt(ativos, { ...base, temas: [{ slug: 'pl-0000-2026' }, { slug: 'desativado' }] }), [{ slug: 'pl-0000-2026' }]);
+});
+
+test('analisar: tema fora da lista do pedido não é aceito', async () => {
+  const resposta = { relevante: true, trecho: FALA.transcricao.slice(20), temas: ['educacao', 'saude'], motivo: 'x' };
+  const r = await analisar(FALA, TEMAS, { motor: 'gemini', modelo: 'teste', pergunta: falso(resposta) });
+  assert.equal(r.tipo, 'citacao');
+  assert.deepEqual(r.temas, ['educacao']);
 });

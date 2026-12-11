@@ -91,7 +91,7 @@ export default async function Fila({ searchParams }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-serif text-3xl font-bold">Fila de aprovação</h1>
+        <h1 className="font-serif text-2xl font-bold">Fila de aprovação</h1>
         <div role="tablist" className="tabs tabs-border">
           {STATUS.map((s) => (
             <Link key={s} href={`/admin?status=${s}`} role="tab" aria-selected={s === status}
@@ -138,9 +138,9 @@ export default async function Fila({ searchParams }: Props) {
           </span>
         </div>
       )}
+      {lista.length > 0 && <div className="-mx-4 border-t border-base-300">
       {lista.map((c) => (
-        <article key={c.id} className="card border border-base-300 bg-base-100">
-          <div className="card-body gap-3">
+        <article key={c.id} className="flex flex-col gap-3 border-b border-base-300 px-4 py-4">
             <div className="flex items-center gap-3">
               <Avatar casa={c.casa} id={c.parlamentarId} nome={c.parlamentar} />
               <p className="text-sm text-base-content/70">
@@ -174,7 +174,7 @@ export default async function Fila({ searchParams }: Props) {
               )}
               {status === 'publicada' && <Link href={`/citacao/${c.id}`} className="link link-primary">Ver no feed</Link>}
             </div>
-            <div className="card-actions border-t border-base-300 pt-3">
+            <div className="flex flex-wrap gap-2">
               {status !== 'publicada' && botao(c.id, 'publicada', 'Publicar', 'btn-primary')}
               {status !== 'descartada' &&
                 botao(c.id, 'descartada', status === 'publicada' ? 'Tirar do feed' : 'Descartar', 'btn-outline')}
@@ -188,9 +188,9 @@ export default async function Fila({ searchParams }: Props) {
                   </form>
                 ))}
             </div>
-          </div>
         </article>
       ))}
+      </div>}
       {paginas > 1 && (
         <nav className="join self-center" aria-label="Páginas">
           {pagina > 1 ? <Link href={`/admin?status=${status}&pagina=${pagina - 1}`} className="join-item btn btn-sm">← Anterior</Link>

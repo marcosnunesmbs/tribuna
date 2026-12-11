@@ -9,9 +9,13 @@
     "banco": "node scripts/banco.mjs",
     "migrar": "node scripts/migrar-json.mjs",
     "importar": "node scripts/importar.mjs",
-    "test": "node --test scripts/extrair.test.mjs lib/compartilhar.test.mjs lib/estatisticas.test.mjs lib/vistos.test.mjs lib/parametros.test.mjs lib/indices.test.mjs scripts/custo.test.mjs scripts/selecao.test.mjs"
+    "test": "node --test scripts/extrair.test.mjs lib/compartilhar.test.mjs lib/estatisticas.test.mjs lib/vistos.test.mjs lib/parametros.test.mjs lib/indices.test.mjs lib/filtro-parlamentares.test.mjs lib/busca.test.mjs scripts/custo.test.mjs scripts/selecao.test.mjs scripts/rastreio-formato.test.mjs scripts/avulsa.test.mjs"
   },
   "dependencies": {
+    "@langfuse/otel": "^6.2.0",
+    "@langfuse/tracing": "^6.2.0",
+    "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/sdk-node": "^0.223.2",
     "mysql2": "^3.26.2",
     "next": "^16.5.1",
     "react": "^19.3.1",
@@ -27,6 +31,6 @@
     "typescript": "^5.9"
   },
   "engines": {
-    "node": ">=20.12"
+    "node": ">=22"
   }
 }

@@ -1,9 +1,13 @@
 // Seleção: para cada fala ainda não analisada, o motor escolhe o trecho e os temas.
 // Só vira citação (pendente, para o admin revisar) o que existe palavra por palavra na transcrição.
 // Trecho da IA que não bate é descartado (uma nova tentativa, avisando a IA; depois, desiste).
+import { propagateAttributes, startActiveObservation } from '@langfuse/tracing';
+import { context, ROOT_CONTEXT } from '@opentelemetry/api';
+import { condicaoElegiveis } from './avulsa.mjs';
 import { conferirResposta, escolherTrecho, idCitacao, montarPrompt } from './extrair.mjs';
 import { formatarUsd } from './custo.mjs';
-import { perguntar, rotuloMotor } from './ia.mjs';
+import { modeloEfetivo, perguntar, rotuloMotor } from './ia.mjs';
+import { entradaDaFala, resumoDaAnalise, usoParaLangfuse } from './rastreio-formato.mjs';
 import { carregarPrecos, gravarUso } from './uso-ia.mjs';
 
 export async function carregarTemasAtivos(db) {
@@ -20,71 +24,158 @@ export async function carregarTemasAtivos(db) {
 // Pergunta ao motor e confere. Devolve o resultado de conferirResposta.
 // Exportada para o botão "Testar" do painel.
 // `aoUsar(uso)` é chamado depois de cada pergunta à IA (inclusive a segunda tentativa), com o uso
-// devolvido pelo motor ou null: a primeira chamada já foi paga mesmo que a segunda falhe.
+// devolvido pelo motor ou null: a primeira chamada já foi paga mesmo que a segunda falhe. Pode
+// devolver o custo gravado (US$), que vai junto para o Langfuse (o mesmo número do painel).
 // `pergunta` só muda nos testes (motor falso).
+//
+// Langfuse (scripts/rastreio.mjs): um trace por fala analisada com IA, "analisar-fala", com as
+// perguntas ("escolher-trecho", generation) e a conferência literal ("conferir-literal", guardrail).
+// `rastreio`: sessão (uma execução do robô), tags e metadados do trace. Sem Langfuse ligado, nada é enviado.
 /**
  * @param {any} fala
  * @param {any[]} temas
- * @param {{ motor: string, modelo?: string, aoUsar?: (uso: any) => unknown, pergunta?: Function }} opcoes
+ * @param {{ motor: string, modelo?: string, aoUsar?: (uso: any) => unknown, pergunta?: Function,
+ *   rastreio?: { sessionId?: string, tags?: string[], metadata?: Record<string, string> } }} opcoes
  */
-export async function analisar(fala, temas, { motor, modelo, aoUsar = () => {}, pergunta = perguntar }) {
+export async function analisar(fala, temas, { motor, modelo, aoUsar = () => {}, pergunta = perguntar, rastreio = {} }) {
   const slugs = temas.map((t) => t.slug);
   if (motor === 'palavras-chave') {
     const e = escolherTrecho(fala.transcricao, temas);
     return e ? { tipo: 'citacao', ...e, motivo: '' } : { tipo: 'nada', motivo: 'Nenhuma frase com palavra-chave de tema ativo.' };
   }
   const prompt = montarPrompt(fala, temas);
-  const pedir = async (texto) => {
-    const { resposta, uso } = await pergunta(motor, modelo, texto);
-    await aoUsar(uso);
-    return resposta;
-  };
-  const primeira = conferirResposta(await pedir(prompt), fala.transcricao, slugs);
-  if (primeira.tipo !== 'rejeitada') return primeira;
-  const aviso = `\n\nATENÇÃO: sua resposta anterior não aparece literalmente na fala:\n«${primeira.trechoIa}»\n` +
-    'Copie o trecho exatamente como está escrito entre <<<FALA e FALA>>>, sem mudar nenhum caractere.';
-  return conferirResposta(await pedir(prompt + aviso), fala.transcricao, slugs);
+  const nomeModelo = modeloEfetivo(motor, modelo);
+
+  // Uma pergunta à IA = uma generation, com modelo, uso e custo.
+  const pedir = (texto, tentativa) => startActiveObservation('escolher-trecho', async (g) => {
+    g.update({
+      model: nomeModelo || motor,
+      input: [{ role: 'user', content: texto }],
+      modelParameters: { temperature: 0.2 },
+      metadata: { motor, tentativa },
+    });
+    try {
+      const { resposta, uso } = await pergunta(motor, modelo, texto);
+      const custo = await aoUsar(uso);
+      g.update({
+        output: resposta,
+        usageDetails: usoParaLangfuse(uso),
+        ...(typeof custo === 'number' ? { costDetails: { total: custo } } : {}),
+        ...(uso?.idExterno ? { metadata: { motor, tentativa, idExterno: uso.idExterno } } : {}),
+      });
+      return resposta;
+    } catch (e) {
+      g.update({ level: 'ERROR', statusMessage: e.message });
+      throw e;
+    }
+  }, { asType: 'generation' });
+
+  // A regra do produto: o trecho tem de existir palavra por palavra na transcrição.
+  const conferir = (resposta) => startActiveObservation('conferir-literal', (o) => {
+    o.update({ input: { relevante: resposta?.relevante, trecho: resposta?.trecho, temas: resposta?.temas } });
+    const r = conferirResposta(resposta, fala.transcricao, slugs);
+    o.update({
+      output: resumoDaAnalise(r),
+      ...(r.tipo === 'rejeitada' ? { level: 'WARNING', statusMessage: 'Trecho não aparece literalmente na fala.' } : {}),
+    });
+    return r;
+  }, { asType: 'guardrail' });
+
+  // Contexto raiz: o trace não fica pendurado em spans do Next (pedido do painel) que não vão para o Langfuse.
+  return context.with(ROOT_CONTEXT, () => propagateAttributes({
+    traceName: 'analisar-fala',
+    sessionId: rastreio.sessionId,
+    tags: [motor, ...(rastreio.tags ?? [])],
+    metadata: { motor, modelo: nomeModelo, casa: fala.casa, ...(rastreio.metadata ?? {}) },
+  }, () => startActiveObservation('analisar-fala', async (raiz) => {
+    raiz.update({ input: entradaDaFala(fala) });
+    try {
+      let r = await conferir(await pedir(prompt, 1));
+      if (r.tipo === 'rejeitada') {
+        const aviso = `\n\nATENÇÃO: sua resposta anterior não aparece literalmente na fala:\n«${r.trechoIa}»\n` +
+          'Copie o trecho exatamente como está escrito entre <<<FALA e FALA>>>, sem mudar nenhum caractere.';
+        r = await conferir(await pedir(prompt + aviso, 2));
+      }
+      raiz.update({ output: resumoDaAnalise(r), ...(r.tipo === 'rejeitada' ? { level: 'WARNING' } : {}) });
+      return r;
+    } catch (e) {
+      raiz.update({ level: 'ERROR', statusMessage: e.message });
+      throw e;
+    }
+  }, { asType: 'chain' })));
 }
 
 export const PARALELO_MAX = 5;
+
+/** Temas do pedido à IA: os ativos, ou só os ativos que estão no filtro da execução avulsa. */
+export function temasDoPrompt(ativos, filtros) {
+  if (!filtros?.temas?.length) return ativos;
+  const pedidos = new Set(filtros.temas.map((t) => t.slug));
+  return ativos.filter((t) => pedidos.has(t.slug));
+}
+
+// Langfuse aceita metadados só como texto.
+function metadadosFiltros(filtros) {
+  return {
+    filtroParlamentares: filtros.parlamentares.map((p) => p.nome).join(', '),
+    filtroTemas: filtros.temas.map((t) => t.slug).join(', '),
+    periodo: `${filtros.de} a ${filtros.ate}`,
+  };
+}
 
 // Devolve { analisadas, novas, rejeitadas, erros }.
 // `paralelo`: quantas falas são analisadas ao mesmo tempo. Cada trabalhador pega a próxima fala de
 // uma fila única (não é um por parlamentar: um pode ter 20 falas e outro 1). Só a espera pela IA
 // roda em paralelo; as gravações no banco passam uma de cada vez (a conexão é uma só).
+// `filtros` (execução avulsa, scripts/avulsa.mjs): falas elegíveis por condicaoElegiveis e, com
+// filtro de tema, só esses temas no prompt e na conferência. Sem filtros, o comportamento normal.
 export async function selecionar(db, {
   motor, modelo, limite = 40, paralelo = 1, log = console.log, deveParar = () => false, aoAvancar = () => {},
-  execucaoId = null,
+  execucaoId = null, origem = 'terminal', filtros = null,
 } = {}) {
+  // Langfuse: cada fala é um trace; a execução inteira é a sessão que os agrupa.
+  const rastreio = {
+    sessionId: execucaoId != null ? `execucao-${execucaoId}` : undefined,
+    tags: [origem],
+    metadata: {
+      origem,
+      ...(execucaoId != null ? { execucaoId: String(execucaoId) } : {}),
+      ...(filtros ? metadadosFiltros(filtros) : {}),
+    },
+  };
   const rotulo = rotuloMotor(motor, modelo);
   // Atualiza os contadores antes de cada registro: o painel lê os dois juntos.
   const placarLog = (texto) => {
     aoAvancar(placar);
     log(texto);
   };
-  const temas = await carregarTemasAtivos(db);
+  const temas = temasDoPrompt(await carregarTemasAtivos(db), filtros);
   const idTema = new Map(temas.map((t) => [t.slug, t.id]));
   const placar = { analisadas: 0, novas: 0, rejeitadas: 0, erros: 0 };
   if (!temas.length) {
-    log('Nenhum tema ativo: nada a selecionar.');
+    log(filtros?.temas.length ? 'Nenhum dos temas do filtro está ativo: nada a selecionar.' : 'Nenhum tema ativo: nada a selecionar.');
     return placar;
   }
+  if (filtros?.temas.length) log(`Temas do pedido à IA: ${temas.map((t) => t.nome).join(', ')}.`);
 
+  const onde = filtros
+    ? condicaoElegiveis(filtros)
+    : { sql: "f.analisada_em IS NULL AND f.transcricao IS NOT NULL AND f.transcricao <> ''", params: [] };
   const [falas] = await db.query(
     `SELECT f.id, f.codigo_oficial, f.transcricao, f.tipo, DATE_FORMAT(f.data, '%d/%m/%Y') AS data,
             p.nome AS parlamentar, p.partido, p.uf, p.casa
        FROM falas f JOIN parlamentares p ON p.id = f.parlamentar_id
-      WHERE f.analisada_em IS NULL AND f.transcricao IS NOT NULL AND f.transcricao <> ''
+      WHERE ${onde.sql}
       ORDER BY f.data DESC
       LIMIT ?`,
-    [Math.max(1, Math.min(500, Number(limite) || 40))],
+    [...onde.params, Math.max(1, Math.min(500, Number(limite) || 40))],
   );
-  const [[{ resto }]] = await db.query('SELECT COUNT(*) AS resto FROM falas WHERE analisada_em IS NULL');
+  const [[{ resto }]] = await db.query(`SELECT COUNT(*) AS resto FROM falas f WHERE ${onde.sql}`, onde.params);
   // Palavras-chave não espera nada: paralelo não ajuda.
   const trabalhadores = motor === 'palavras-chave'
     ? 1
     : Math.min(falas.length, Math.max(1, Math.min(PARALELO_MAX, Math.trunc(Number(paralelo)) || 1)));
-  log(`Seleção com ${rotulo}: ${falas.length} falas nesta rodada (${resto} sem análise no total)` +
+  log(`Seleção com ${rotulo}: ${falas.length} falas nesta rodada (${resto} ${filtros ? 'elegíveis' : 'sem análise'} no total)` +
     (trabalhadores > 1 ? `, ${trabalhadores} em paralelo.` : '.'));
 
   // Preços buscados uma vez por execução (catálogo e preço manual), só para motor com IA.
@@ -165,16 +256,24 @@ export async function selecionar(db, {
       let r;
       try {
         // Cada chamada à IA grava o uso na fila de gravações; falha ali é só aviso.
+        // Devolve o custo gravado, que vai também para o Langfuse.
         const aoUsar = (uso) =>
           emSerie(() => gravarUso(db, { execucaoId, falaId: fala.id, motor, modelo, uso, precos }))
             .then((g) => {
-              if (!g) return;
+              if (!g) return null;
               gasto.chamadas++;
               if (g.custo == null) gasto.semPreco++;
               else gasto.custo += g.custo;
+              return g.custo;
             })
-            .catch((e) => log(`AVISO: uso da IA não gravado (${fala.parlamentar} ${fala.data}): ${e.message}`));
-        r = await analisar(fala, temas, { motor, modelo, aoUsar });
+            .catch((e) => {
+              log(`AVISO: uso da IA não gravado (${fala.parlamentar} ${fala.data}): ${e.message}`);
+              return null;
+            });
+        r = await analisar(fala, temas, {
+          motor, modelo, aoUsar,
+          rastreio: { ...rastreio, metadata: { ...rastreio.metadata, falaId: String(fala.id) } },
+        });
         errosSeguidos = 0;
       } catch (e) {
         // Falha do motor (rede, cota, CLI): a fala continua sem análise e entra na próxima rodada.

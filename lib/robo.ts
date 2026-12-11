@@ -2,11 +2,13 @@
 // A lógica é a mesma do terminal (scripts/execucao.mjs); aqui só se abre a conexão e se dispara.
 // Só no servidor (Node): usa child_process e uma conexão MySQL dedicada por execução.
 import mysql from 'mysql2/promise';
-import { abrirExecucao, lerConfig, minutosDesdeUltima } from '@/scripts/execucao.mjs';
+import { abrirExecucao, cadastroParaFiltros, lerConfig, minutosDesdeUltima, previaAvulsa } from '@/scripts/execucao.mjs';
+import { resumoFiltros, validarFiltros } from '@/scripts/avulsa.mjs';
 import { analisar, carregarTemasAtivos } from '@/scripts/selecao.mjs';
 import { MOTORES, rotuloMotor } from '@/scripts/ia.mjs';
 import { formatarUsd } from '@/scripts/custo.mjs';
 import { carregarPrecos, gravarUso } from '@/scripts/uso-ia.mjs';
+import { descarregarRastreio } from '@/scripts/rastreio.mjs';
 
 export type Motor = keyof typeof MOTORES;
 
@@ -25,12 +27,14 @@ function conexao() {
 
 // Abre a execução (pega a trava) e deixa rodando em segundo plano.
 // Devolve 'iniciada' ou 'ocupada' (já há uma rodando, em qualquer processo).
-export async function dispararExecucao(origem: 'manual' | 'agendada', ajustes: { dias?: number } = {}) {
+// `semColeta`: só analisa as falas que já aguardam análise (até o limite configurado).
+export async function dispararExecucao(origem: 'manual' | 'agendada', ajustes: { dias?: number; semColeta?: boolean } = {}) {
   const db = await conexao();
   try {
     const config = await lerConfig(db);
     const exec = await abrirExecucao(db, {
       origem,
+      semColeta: ajustes.semColeta ?? false,
       dias: ajustes.dias ?? config.dias,
       motor: config.motor,
       modelo: config.modelos[config.motor],
@@ -45,6 +49,61 @@ export async function dispararExecucao(origem: 'manual' | 'agendada', ajustes: {
       .catch((e: Error) => console.error('[robô] execução falhou:', e))
       .finally(() => db.end().catch(() => {}));
     return 'iniciada' as const;
+  } catch (e) {
+    await db.end().catch(() => {});
+    throw e;
+  }
+}
+
+// ---------- Execução avulsa ----------
+// Filtros (parlamentares, temas, período) conferidos por validarFiltros (scripts/avulsa.mjs) aqui no
+// servidor, mesmo que o painel já tenha conferido. Motor, modelo, limite e paralelo são só desta execução.
+
+export type AjustesAvulsa = { motor: Motor; modelo: string; limite: number; paralelo: number };
+export type EntradaFiltros = { parlamentares: string[]; temas: string[]; de: string; ate: string };
+export type Previa = { total: number; analisadas: number; custo: number | null; temas: string[] };
+type Filtros = {
+  parlamentares: { id: number; nome: string }[];
+  temas: { id: number; slug: string; nome: string }[];
+  de: string;
+  ate: string;
+};
+
+async function filtrosValidos(db: mysql.Connection, entrada: EntradaFiltros) {
+  return validarFiltros(entrada, await cadastroParaFiltros(db)) as { ok: true; filtros: Filtros } | { ok: false; erro: string };
+}
+
+/** Prévia: falas elegíveis já no banco e custo estimado. Não pega a trava. */
+export async function calcularPreviaAvulsa(entrada: EntradaFiltros, ajustes: AjustesAvulsa) {
+  const db = await conexao();
+  try {
+    const v = await filtrosValidos(db, entrada);
+    if (!v.ok) return { ok: false as const, erro: v.erro };
+    const previa = (await previaAvulsa(db, { filtros: v.filtros, ...ajustes })) as Previa;
+    return { ok: true as const, previa, resumo: resumoFiltros(v.filtros) as string };
+  } finally {
+    await db.end().catch(() => {});
+  }
+}
+
+/** Abre a execução avulsa e deixa rodando em segundo plano. */
+export async function dispararAvulsa(entrada: EntradaFiltros, ajustes: AjustesAvulsa) {
+  const db = await conexao();
+  try {
+    const v = await filtrosValidos(db, entrada);
+    if (!v.ok) {
+      await db.end();
+      return { estado: 'invalida' as const, erro: v.erro };
+    }
+    const exec = await abrirExecucao(db, { origem: 'avulsa', filtros: v.filtros, ...ajustes });
+    if (!exec) {
+      await db.end();
+      return { estado: 'ocupada' as const };
+    }
+    exec.rodar()
+      .catch((e: Error) => console.error('[robô] execução avulsa falhou:', e))
+      .finally(() => db.end().catch(() => {}));
+    return { estado: 'iniciada' as const };
   } catch (e) {
     await db.end().catch(() => {});
     throw e;
@@ -75,8 +134,9 @@ export async function testarMotor(motor: Motor, modelo: string) {
     const avisos: string[] = [];
     const precos = motor === 'palavras-chave' ? {} : await carregarPrecos(db, motor, modelo, (t: string) => avisos.push(t));
     const gasto = { chamadas: 0, entrada: 0, saida: 0, custo: 0, semPreco: false };
+    // Devolve o custo gravado: vai também para o trace no Langfuse.
     const aoUsar = async (uso: Uso | null) => {
-      if (!uso) return;
+      if (!uso) return null;
       gasto.chamadas++;
       gasto.entrada += uso.entrada;
       gasto.saida += uso.saida + uso.raciocinio;
@@ -84,11 +144,15 @@ export async function testarMotor(motor: Motor, modelo: string) {
         const g = await gravarUso(db, { teste: true, motor, modelo, uso, precos });
         if (g?.custo == null) gasto.semPreco = true;
         else gasto.custo += g.custo;
+        return g?.custo ?? null;
       } catch {
-        // gravação do uso nunca derruba o teste
+        return null; // gravação do uso nunca derruba o teste
       }
     };
-    const r = (await analisar(FALA_TESTE, temas, { motor, modelo, aoUsar })) as Analise;
+    const r = (await analisar(FALA_TESTE, temas, {
+      motor, modelo, aoUsar, rastreio: { tags: ['teste'], metadata: { origem: 'teste' } },
+    })) as Analise;
+    void descarregarRastreio(); // o trace do teste aparece no Langfuse na hora, sem esperar o lote
     const ms = Date.now() - inicio;
     const custo = gasto.chamadas
       ? ` · ${gasto.entrada} tokens de entrada, ${gasto.saida} de saída, ` +

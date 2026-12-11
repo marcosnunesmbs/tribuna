@@ -84,7 +84,7 @@ export default async function Temas({ searchParams }: Props) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-serif text-3xl font-bold">Temas</h1>
+          <h1 className="font-serif text-2xl font-bold">Temas</h1>
           <p className="text-sm text-base-content/70">
             {ativos} ativos de {temas.length}. Desativar não apaga as citações já publicadas.
           </p>

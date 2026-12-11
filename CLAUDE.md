@@ -22,14 +22,20 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   bordas e cabeçalho fixo com a marca no meio, e a partir de `xl` a coluna da direita (`ColunaDireita.tsx`:
   busca e temas em alta dos últimos 30 dias, `temasEmAlta` em `lib/indices.mjs`). No celular: cabeçalho
   fixo (Sobre, marca, tema) e `dock` embaixo (`#nav-publica-movel`, o `body` reserva `pb-16`).
-  `SubirTopo.tsx`: botão de voltar ao topo. Em `/admin` a moldura é a simples de antes. Listas de
+  `SubirTopo.tsx`: botão de voltar ao topo. Em `/admin` a `Moldura` só repassa: a moldura do painel (mesmo
+  estilo, coluna de 760 px, sem coluna da direita, `MenuAdmin`/`DockAdmin` em `NavAdmin.tsx`) fica em
+  `app/admin/layout.tsx`, que sabe se há login. Menu vertical comum: `MenuVertical` em `menu.tsx`.
+  Parlamentares no painel: filtros nome/partido/UF/Casa (`lib/filtro-parlamentares.mjs`, testado); partido ou
+  UF sozinhos já listam todos em exercício (listas das Casas guardadas 1 h em memória). Listas de
   citações ficam encostadas nas bordas (`-mx-4 border-t`), o `Card` é um post com linha embaixo. Perfil do
   parlamentar com capa na cor da Casa e abas por tema. `carregar()` usa `cache` do React (a coluna da
   direita e a página dividem a consulta). Peças comuns com o menu do painel em `app/componentes/menu.tsx`.
 - `app/`: Next.js (App Router). `/` feed (novidades + 5 citações; "Carregar mais" é link `?mostrar=N` com
   `scroll={false}`, foco na primeira nova por `FocoAoCarregar`; `/?q=…` e outros filtros redirecionam 308 para
   `/busca`, `/?pagina=N` para `/?mostrar=N*20`), `/busca` (formulário e filtros, 20 por página, sempre
-  noindex), `/parlamentares` (quem tem citação publicada, filtro `casa`/`uf`) e `/temas` (nuvem, 4 tamanhos;
+  noindex; texto por palavras em `lib/busca.mjs`, testado: primeiro as que têm a busca na citação, marcadas com
+  `Marcado`; as que só têm no parágrafo vêm depois, com um recorte dele no `Card`), `/parlamentares` (quem tem citação publicada, filtro `casa`/`partido`/`uf`), `/partidos` (logo
+  redonda e sigla dos partidos com citação publicada, pela filiação da fala; `contarPorPartido`) e `/temas` (nuvem, 4 tamanhos;
   contagens puras em `lib/indices.mjs`), `/citacao/[id]`, `/sobre`,
   `/parlamentar/[casa]/[id]` (segmento `{id oficial}-{nome}`: só o id decide; nome errado ou ausente
   redireciona com 308), `/tema/[slug]`, `/partido/[sigla]` e `/uf/[uf]` (as duas em `app/_grupo/`, pelo
@@ -37,6 +43,13 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   histórico continuam com página. Endereços montados só por `urlParlamentar`/`urlTema`/`urlPartido`/`urlUf` (`lib/site.ts`); nomes dos
   estados em `lib/ufs.ts`.
   Lista e paginação reaproveitam `Card` e `app/componentes/Paginacao.tsx`.
+- Skeleton screens: um `loading.tsx` por rota (feed, busca, citação, perfil, tema, partido, UF, listas e
+  painel), montados com as peças de `app/componentes/Esqueletos.tsx` (mesmas medidas do `Card` e do perfil;
+  larguras fixas, nunca aleatórias). A coluna da direita fica num `Suspense` próprio no `app/layout.tsx`.
+  Mudar só os parâmetros da mesma rota (`?mostrar`, abas, filtros) não mostra o esqueleto: a tela atual
+  fica até a nova chegar. Exceção: o "Carregar mais" do feed (`CarregarMais.tsx`, `useLinkStatus` + portal)
+  mostra "Carregando…" no botão e dois cartões-esqueleto abaixo da lista. Mudou o desenho de uma página?
+  Ajuste o esqueleto dela.
 - Novidades (stories) no topo da home: `app/componentes/stories/`. O servidor
   manda as publicadas cuja fala é dos últimos `stories_dias` dias (configuração do painel, 1 a 365, padrão 14; `montar.ts`, pela
   data da fala em dias de calendário de Brasília, não pela publicação: com 1, hoje e ontem; até 200) e passa a mesma janela ao navegador;
@@ -113,6 +126,18 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     (`emSerie`), porque a conexão é uma só e tem transação.
   - A execução só analisa falas novas. "Reanalisar" no painel devolve à seleção as falas de um período
     (`marcarParaReanalise`), menos as de citação já decidida.
+    "Analisar agora" (`analisarPendentes`, `semColeta`) roda só a seleção das falas que aguardam análise, até o
+    limite; fica no histórico como manual com `dias = 0` ("só análise").
+  - Execução avulsa (`origem = 'avulsa'`, `execucoes.filtros` JSON): parlamentares e/ou temas ativos e período
+    de/até (até 365 dias), com motor/modelo/limite/paralelo só dela. Regras puras em `scripts/avulsa.mjs`
+    (testado): `validarFiltros`, `condicaoElegiveis` (nunca fala com citação em qualquer status; "analisada sem
+    citação" só entra com filtro de tema), `estimarCusto` (caracteres/4 + 300 de saída por fala). Coleta só com
+    parlamentar no filtro (`coletar` com `parlamentarIds`, `de`, `ate`). Com tema, o prompt e a conferência
+    levam só esses temas (`temasDoPrompt`). Prévia obrigatória no painel (`previaAvulsa`, só leitura; o
+    "Executar" só libera enquanto o formulário for igual ao da prévia, `ExecucaoAvulsa.tsx`). A prévia é
+    chamada direto, fora do envio do formulário: ação de formulário no React 19 reseta os campos no fim.
+    Terminal: `npm run importar -- --parlamentar=camara:204534 --tema=saude --de=AAAA-MM-DD --ate=AAAA-MM-DD [--previa]`.
+    Langfuse: tag `avulsa` e metadados `filtroParlamentares`, `filtroTemas`, `periodo`.
   - Modelos sugeridos no painel (`listarModelos`): `agy models`, lista pública do OpenRouter (só com
     saída estruturada), API do Gemini (com chave) e apelidos fixos do Claude Code (sem comando de lista).
   - Custo da IA: `perguntar` devolve `{ resposta, uso }`; `analisar` chama `aoUsar(uso)` a cada pergunta
@@ -124,6 +149,14 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     Cálculo puro em `scripts/custo.mjs` (testado). Catálogo em memória por 1 h (`catalogoOpenrouter`).
     "Testar motor" grava com `teste = TRUE`. Painel: seção "Custo da IA" em `/admin/robo` (`?custo=7|30|90|tudo`).
     Antigravity não informa uso; palavras-chave não grava nada.
+  - Rastreio no Langfuse (opcional, SDK JS v6, exige Node 22+): liga só com `LANGFUSE_PUBLIC_KEY`,
+    `LANGFUSE_SECRET_KEY` e `LANGFUSE_BASE_URL`; sem elas, nada é enviado. `scripts/rastreio.mjs` sobe o
+    OpenTelemetry (`LangfuseSpanProcessor`, sem detectar host/processo), chamado em `instrumentation.ts` e
+    em `importar.mjs` (que encerra no fim, processo curto). Um trace `analisar-fala` por fala analisada com
+    IA (raiz em `ROOT_CONTEXT`, fora dos spans do Next): `chain` com geração `escolher-trecho` por tentativa
+    (modelo, uso, custo igual ao de `uso_ia`) e guardrail `conferir-literal`. Sessão `execucao-<id>`; tags
+    = motor e origem (`terminal`/`manual`/`agendada`, a mesma de `execucoes`, ou `teste` no "Testar motor", que descarrega na hora).
+    Entrada/saída do trace em `scripts/rastreio-formato.mjs` (puro, testado). Palavras-chave não gera trace.
   - `scripts/importar.mjs`: terminal. `lib/robo.ts`: disparo manual, teste de motor e agendador
     (ligado em `instrumentation.ts`, confere a cada minuto). Painel em `/admin/robo`.
   - Esses módulos recebem a conexão pronta e não importam `conexao.mjs` (o `new URL(..., import.meta.url)`
@@ -136,13 +169,19 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   `scripts/conexao.mjs`: conexão dos scripts de terminal (carrega `.env.local`).
 - `data/parlamentares.json` e `data/temas.json`: só carga inicial do `npm run migrar`; o app não lê.
 - Variáveis em `.env.local` (modelo em `.env.example`): `DATABASE_URL`, `ADMIN_SENHA`, `SITE_URL`,
-  `GEMINI_API_KEY`, `OPENROUTER_API_KEY` (chaves nunca no banco), `IA_CLI`, `AGENDADOR`.
+  `GEMINI_API_KEY`, `OPENROUTER_API_KEY` (chaves nunca no banco), `IA_CLI`, `AGENDADOR`, `LANGFUSE_*`.
 - Configurações do site editáveis pelo admin: tabela `parametros` (nome, descrição, tipo `numero`/`texto`/
   `texto_longo`/`booleano`, valor, padrão, mínimo/máximo, unidade), tela `/admin/configuracoes` montada a partir
   dela. Itens novos são definidos em `db/esquema.sql` (`INSERT ... ON DUPLICATE KEY UPDATE`, que nunca toca no
   valor) e aplicados por `npm run banco`. No código: `lerParametro(chave, padrão)` (`lib/dados.ts`; sem a linha
   ou sem banco, o padrão). Conferência e conversão em `lib/parametros.mjs` (testado). A tabela `configuracoes`
   continua só para o JSON interno do robô.
+- Reset geral (`/admin/configuracoes`, `ResetGeral.tsx` + ação `resetarTudo`): `TRUNCATE` das tabelas em
+  `TABELAS_RESET` (`lib/dados.ts`: falas, citações, publicações, execuções, uso da IA, estatísticas), ids
+  recomeçam do 1. Ficam `parlamentares`, `temas`, `configuracoes`, `parametros` e `precos_ia`.
+  Janela com a contagem do que some e frase `APAGAR TUDO` (`lib/reset.ts`), conferida também na ação.
+  Pega a mesma trava `GET_LOCK` do robô: com execução rodando, não apaga nada. Tabela nova de dados entra
+  em `TABELAS_RESET`.
 - `docs/ESPECIFICACAO.md`: etapas e decisões. Leia antes de começar uma etapa.
 
 ## Regras do produto
@@ -188,5 +227,5 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
 
 ## Planejado (ainda não existe)
 
-Reprocessar falas ao criar tema, comissões (Câmara e Senado), vídeo do Senado,
+Comissões (Câmara e Senado), vídeo do Senado,
 publicação no Bluesky e Telegram (X opcional). Deploy no Coolify.

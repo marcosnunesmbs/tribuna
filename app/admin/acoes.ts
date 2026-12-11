@@ -10,12 +10,16 @@ import {
   alternarParlamentar, alternarTema, ativarParlamentar, mudarStatus, salvarTema,
   carregarRobo, guardarTesteMotor, salvarConfigRobo,
 } from '@/lib/dados';
-import { type Motor, dispararExecucao, testarMotor } from '@/lib/robo';
+import {
+  type AjustesAvulsa, type EntradaFiltros, type Motor, type Previa,
+  calcularPreviaAvulsa, dispararAvulsa, dispararExecucao, testarMotor,
+} from '@/lib/robo';
 import { excluirDescartadas, marcarParaReanalise, publicarPendentes, salvarPrecoIa } from '@/lib/dados';
-import { carregarParametros, salvarParametros } from '@/lib/dados';
+import { carregarParametros, resetarBanco, salvarParametros } from '@/lib/dados';
 import { validarValor } from '@/lib/parametros.mjs';
+import { FRASE_RESET } from '@/lib/reset';
 import { CONFIG_PADRAO } from '@/scripts/execucao.mjs';
-import { MODELO_VALIDO, MOTORES } from '@/scripts/ia.mjs';
+import { MODELO_VALIDO, MOTORES, rotuloMotor } from '@/scripts/ia.mjs';
 import { PARALELO_MAX } from '@/scripts/selecao.mjs';
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -171,6 +175,59 @@ export async function testarMotorAcao(form: FormData) {
   redirect(comAviso('/admin/robo', r.ok ? 'teste-ok' : 'teste-erro'));
 }
 
+// Só a seleção: analisa as falas que já aguardam análise, sem coletar (até o limite configurado).
+export async function analisarPendentes() {
+  await exigirAdmin();
+  const r = await dispararExecucao('manual', { semColeta: true });
+  revalidatePath('/admin/robo');
+  redirect(comAviso('/admin/robo', r === 'iniciada' ? 'analise-iniciada' : 'execucao-ocupada'));
+}
+
+// ---------- Execução avulsa (parlamentares e/ou temas, período próprio) ----------
+
+async function lerAvulsa(form: FormData) {
+  const { config } = await carregarRobo(CONFIG_PADRAO);
+  const motor = motorDoForm(form);
+  const modelo = texto(form, 'modelo');
+  const entrada: EntradaFiltros = {
+    parlamentares: form.getAll('parlamentares').map(String),
+    temas: form.getAll('temas').map(String),
+    de: texto(form, 'de'),
+    ate: texto(form, 'ate'),
+  };
+  const ajustes: AjustesAvulsa = {
+    motor,
+    modelo: MODELO_VALIDO.test(modelo) ? modelo : (config.modelos[motor] ?? ''),
+    limite: inteiro(form, 'limite', 1, 500, config.limite),
+    paralelo: inteiro(form, 'paralelo', 1, PARALELO_MAX, config.paralelo),
+  };
+  return { entrada, ajustes };
+}
+
+export type ResultadoPrevia =
+  | { ok: true; previa: Previa; resumo: string; motor: string; assinatura: string }
+  | { ok: false; erro: string; assinatura: string }
+  | null;
+
+// Prévia (useActionState no painel): não executa nada. Devolve a assinatura do formulário que a
+// pediu: o painel só libera "Executar" enquanto o formulário continuar igual.
+export async function calcularPreviaAcao(_anterior: ResultadoPrevia, form: FormData): Promise<ResultadoPrevia> {
+  await exigirAdmin();
+  const assinatura = texto(form, 'assinatura');
+  const { entrada, ajustes } = await lerAvulsa(form);
+  const r = await calcularPreviaAvulsa(entrada, ajustes);
+  return r.ok ? { ...r, motor: rotuloMotor(ajustes.motor, ajustes.modelo), assinatura } : { ...r, assinatura };
+}
+
+export async function executarAvulsaAcao(form: FormData) {
+  await exigirAdmin();
+  const { entrada, ajustes } = await lerAvulsa(form);
+  const r = await dispararAvulsa(entrada, ajustes);
+  revalidatePath('/admin/robo');
+  const aviso = r.estado === 'iniciada' ? 'avulsa-iniciada' : r.estado === 'ocupada' ? 'execucao-ocupada' : 'avulsa-invalida';
+  redirect(comAviso('/admin/robo', aviso));
+}
+
 // Devolve à seleção as falas de um período (exceto as de citação já decidida) e já dispara a execução.
 export async function reanalisar(form: FormData) {
   await exigirAdmin();
@@ -215,4 +272,15 @@ export async function salvarConfiguracoes(form: FormData) {
   await salvarParametros(valores);
   revalidatePath('/', 'layout');
   redirect(comAviso('/admin/configuracoes', 'configuracoes-salvas'));
+}
+
+// Reset geral: só com a frase digitada (conferida aqui também, não só no navegador).
+export async function resetarTudo(form: FormData) {
+  await exigirAdmin();
+  if (String(form.get('confirmacao') ?? '').trim() !== FRASE_RESET) {
+    redirect(comAviso('/admin/configuracoes', 'reset-nao-confirmado'));
+  }
+  const r = await resetarBanco();
+  revalidatePath('/', 'layout');
+  redirect(comAviso('/admin/configuracoes', r === 'ok' ? 'reset-feito' : 'reset-ocupado'));
 }

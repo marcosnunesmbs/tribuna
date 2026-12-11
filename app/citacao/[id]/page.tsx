@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Voltar } from '../../componentes/Voltar';
 import { notFound } from 'next/navigation';
 import { buscarPublicada, carregarTemas, dataDaFala, nomeCasa } from '@/lib/dados';
 import { OG_BASE } from '@/lib/site';
@@ -55,7 +55,7 @@ export default async function Pagina({ params }: Props) {
       <JsonLd dados={citacao(c, temas)} />
       <ContarAbertura pagina="citacao" alvo={c.id} />
       <MarcarVistaAoAbrir id={c.id} />
-      <Link href="/" className="btn btn-ghost btn-sm self-start">← Voltar ao feed</Link>
+      <Voltar className="btn btn-ghost btn-sm self-start" />
       <div className="-mx-4 border-t border-base-300">
         <Card c={c} temas={temas} naPagina />
       </div>

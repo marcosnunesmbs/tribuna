@@ -1,5 +1,6 @@
 import { exigirAdmin } from '@/lib/admin';
-import { carregarParametros } from '@/lib/dados';
+import { carregarParametros, contarParaReset } from '@/lib/dados';
+import { ResetGeral } from './ResetGeral';
 import { TAMANHO_TEXTO, TAMANHO_TEXTO_LONGO, type Parametro } from '@/lib/parametros.mjs';
 import { BotaoEnviar } from '../../componentes/BotaoEnviar';
 import { salvarConfiguracoes } from '../acoes';
@@ -52,9 +53,10 @@ function Campo({ p, invalido }: { p: Parametro; invalido: boolean }) {
 export default async function Configuracoes({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   await exigirAdmin();
   const { erro } = await searchParams;
-  const parametros = await carregarParametros();
+  const [parametros, contagem] = await Promise.all([carregarParametros(), contarParaReset()]);
 
   return (
+    <div className="flex flex-col gap-6">
     <section className="card border border-base-300 bg-base-100">
       <div className="card-body gap-4">
         <h1 className="card-title font-serif">Configurações</h1>
@@ -72,5 +74,16 @@ export default async function Configuracoes({ searchParams }: { searchParams: Pr
         )}
       </div>
     </section>
+    <section className="card border border-error/40 bg-base-100">
+      <div className="card-body gap-3">
+        <h2 className="card-title text-error">Reset geral</h2>
+        <p className="text-sm text-base-content/70">
+          Apaga falas coletadas, citações (fila e publicadas), publicações, histórico do robô, uso da IA e
+          estatísticas. Mantém parlamentares, temas e configurações. Pede confirmação antes.
+        </p>
+        <div><ResetGeral contagem={contagem} /></div>
+      </div>
+    </section>
+    </div>
   );
 }

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { Source_Sans_3, Source_Serif_4 } from 'next/font/google';
 import { DESCRICAO_SITE, NOME_SITE, OG_BASE, URL_SITE } from '@/lib/site';
+import { Suspense } from 'react';
 import { ColunaDireita } from './componentes/ColunaDireita';
+import { ColunaDireitaEsqueleto } from './componentes/Esqueletos';
 import { Moldura } from './componentes/Moldura';
 import { SCRIPT_TEMA } from './componentes/SeletorTema';
 import './globals.css';
@@ -40,7 +42,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         className="min-h-screen bg-base-200 font-sans text-base-content antialiased max-md:has-[#nav-admin-movel]:pb-16 max-md:has-[#nav-publica-movel]:pb-16"
         suppressHydrationWarning
       >
-        <Moldura direita={<ColunaDireita />}>{children}</Moldura>
+        {/* A coluna da direita chega em separado: não segura a página enquanto conta os temas em alta. */}
+        <Moldura direita={<Suspense fallback={<ColunaDireitaEsqueleto />}><ColunaDireita /></Suspense>}>{children}</Moldura>
       </body>
     </html>
   );

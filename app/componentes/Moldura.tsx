@@ -6,17 +6,20 @@ import { DockPublica, MenuLateral } from './NavPublica';
 import { SeletorTema } from './SeletorTema';
 import { Simbolo } from './Simbolo';
 import { SubirTopo } from './SubirTopo';
+import { useRegistrarNavegacao } from './Voltar';
 
 // Faixa com as cores das duas Casas.
-const Faixa = () => (
+export const Faixa = () => (
   <div className="flex h-1" aria-hidden="true">
     <div className="flex-1 bg-primary" />
     <div className="flex-1 bg-secondary" />
   </div>
 );
 
-const Marca = ({ altura, nome = true }: { altura: number; nome?: boolean }) => (
-  <Link href="/" className="flex items-center gap-2 font-serif text-2xl font-bold tracking-tight" aria-label="Tribuna, página inicial">
+export const Marca = ({ altura, nome = true, href = '/', rotulo = 'Tribuna, página inicial' }: {
+  altura: number; nome?: boolean; href?: string; rotulo?: string;
+}) => (
+  <Link href={href} className="flex items-center gap-2 font-serif text-2xl font-bold tracking-tight" aria-label={rotulo}>
     <Simbolo altura={altura} />
     {nome && 'Tribuna'}
   </Link>
@@ -37,30 +40,11 @@ const AVISO = 'Projeto independente, sem vínculo com a Câmara ou o Senado.';
 
 // Moldura das páginas. Site: menu à esquerda no computador, coluna central com cabeçalho fixo e a
 // marca no meio, coluna da direita (`direita`, do servidor) a partir de xl e barra embaixo no celular.
-// Painel (/admin): a moldura simples de antes, com o menu próprio dele.
+// Painel (/admin): a moldura é montada pelo `app/admin/layout.tsx`, que sabe se há login e o tamanho da fila.
 export function Moldura({ children, direita }: { children: ReactNode; direita: ReactNode }) {
   const caminho = usePathname();
-  if (caminho.startsWith('/admin')) {
-    return (
-      <>
-        <Faixa />
-        <header className="border-b border-base-300 bg-base-100">
-          <nav className="navbar mx-auto max-w-3xl px-4">
-            <div className="flex-1"><Marca altura={34} /></div>
-            <div className="flex items-center gap-1">
-              <Link href="/sobre" className="btn btn-ghost btn-sm">Sobre</Link>
-              <SeletorTema />
-            </div>
-          </nav>
-        </header>
-        <main className="mx-auto max-w-3xl px-4 py-6">{children}</main>
-        <footer className="mx-auto flex max-w-3xl items-start justify-between gap-4 px-4 pb-8 text-sm text-base-content/60">
-          <span>{AVISO}</span>
-          <Cadeado />
-        </footer>
-      </>
-    );
-  }
+  useRegistrarNavegacao();
+  if (caminho.startsWith('/admin')) return <>{children}</>;
 
   return (
     <div className="min-h-screen bg-base-100">
@@ -88,7 +72,7 @@ export function Moldura({ children, direita }: { children: ReactNode; direita: R
                 <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"
                   strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
               </Link>
-              <Marca altura={30} />
+              <Marca altura={30} nome={false} />
               <div className="absolute right-2 md:hidden"><SeletorTema /></div>
             </div>
           </header>

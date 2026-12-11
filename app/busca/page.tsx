@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { carregar, nomeCasa } from '@/lib/dados';
 import { CAMPOS, Filtros, filtrar } from '@/lib/filtros';
 import { nomeDoEstado } from '@/lib/ufs';
@@ -113,13 +114,23 @@ export default async function Busca({ searchParams }: Props) {
       ) : (
         <p className="text-sm text-base-content/70">
           {lista.length} {lista.length === 1 ? 'citação' : 'citações'}
-          {filtrando ? ' com estes filtros' : ', das mais recentes para as mais antigas'}
+          {f.q?.trim()
+            ? ': primeiro as que têm a busca na própria citação'
+            : filtrando ? ' com estes filtros' : ', das mais recentes para as mais antigas'}
         </p>
       )}
       <div className="-mx-4 border-t border-base-300">
-        {lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((c) => (
-        <Card key={c.id} c={c} temas={temas} />
-      ))}
+        {lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map(({ c, achado }, i, pag) => (
+          <Fragment key={c.id}>
+            {/* Separa as que só têm a busca no parágrafo de onde a citação saiu. */}
+            {achado?.nivel === 3 && (i === 0 || pag[i - 1].achado?.nivel !== 3) && (
+              <p className="border-b border-base-300 bg-base-200 px-4 py-2 text-sm text-base-content/70">
+                Encontradas no contexto da fala, fora do trecho citado
+              </p>
+            )}
+            <Card c={c} temas={temas} achado={achado} />
+          </Fragment>
+        ))}
       </div>
       <Paginacao pagina={pagina} paginas={paginas} url={url} />
     </div>

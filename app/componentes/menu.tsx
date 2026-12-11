@@ -1,4 +1,4 @@
-// Peças comuns dos menus do site e do painel: no computador, barra no topo (`menu-horizontal`);
+// Peças comuns dos menus do site e do painel: no computador, menu na coluna da esquerda;
 // no celular, barra fixa embaixo (`dock`), ao alcance do polegar.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -10,6 +10,7 @@ export const ICONES = {
   busca: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>,
   estatisticas: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   fila: <><path d="M4 6h16M4 12h16M4 18h10" /><circle cx="19" cy="18" r="2" /></>,
+  partidos: <><path d="M5 21V4" /><path d="M5 4h12l-2.5 4L17 12H5" /></>,
   temas: <><path d="M3 12V4h8l10 10-8 8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
   parlamentares: <><circle cx="9" cy="8" r="3.5" /><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.5.5 4 2.8 4 6" /></>,
   configuracoes: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" /></>,
@@ -29,19 +30,24 @@ export const Icone = ({ d }: { d: ReactNode }) => (
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 );
 
-/** Barra de cima (só a partir de md). `className` posiciona a lista. */
-export function BarraMenu({ itens, ativa, rotulo, className = '' }: {
-  itens: ItemMenu[]; ativa: (href: string) => boolean; rotulo: string; className?: string;
+/** Menu da coluna da esquerda (computador): ícone e nome; entre md e lg, só o ícone. */
+export function MenuVertical({ itens, ativa, rotulo }: {
+  itens: ItemMenu[]; ativa: (href: string) => boolean; rotulo: string;
 }) {
   return (
-    <nav aria-label={rotulo} className="hidden md:block">
-      <ul className={`menu menu-horizontal menu-sm gap-1 rounded-box ${className}`}>
+    <nav aria-label={rotulo}>
+      <ul className="flex flex-col gap-1">
         {itens.map(({ href, rotulo: r, icone, extra }) => (
           <li key={href}>
-            <Link href={href} aria-current={ativa(href) ? 'page' : undefined} className={ativa(href) ? 'menu-active' : ''}>
-              <Icone d={icone} />
-              {r}
-              {extra}
+            <Link href={href} aria-current={ativa(href) ? 'page' : undefined} title={r}
+              className={`flex items-center gap-4 rounded-full px-3 py-2.5 text-lg transition-colors hover:bg-base-200 max-lg:justify-center ${
+                ativa(href) ? 'font-bold text-base-content' : 'text-base-content/80'}`}>
+              <span className={`relative ${ativa(href) ? '[&_svg]:stroke-[2.4]' : ''}`}>
+                <Icone d={icone} />
+                {extra && <span className="absolute -right-3 -top-2 lg:hidden">{extra}</span>}
+              </span>
+              <span className="max-lg:sr-only">{r}</span>
+              {extra && <span className="ml-auto max-lg:hidden">{extra}</span>}
             </Link>
           </li>
         ))}

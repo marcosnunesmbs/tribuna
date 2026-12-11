@@ -16,7 +16,7 @@ const casaValida = (v: string | undefined): Casa | undefined => (v === 'camara' 
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
-  const filtrando = Boolean(texto(sp.casa) || texto(sp.uf));
+  const filtrando = Boolean(texto(sp.casa) || texto(sp.uf) || texto(sp.partido));
   return {
     title: 'Parlamentares',
     description: 'Deputados e senadores com falas publicadas no Tribuna, com partido, estado e Casa.',
@@ -36,22 +36,31 @@ export default async function Parlamentares({ searchParams }: Props) {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
   const ufs = [...new Set(todos.map((p) => p.uf))].sort();
+  const partidos = [...new Set(todos.map((p) => p.partido).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const casa = casaValida(texto(sp.casa));
   const uf = ufs.find((u) => u === texto(sp.uf)?.toUpperCase());
-  const lista = todos.filter((p) => (!casa || p.casa === casa) && (!uf || p.uf === uf));
-  const filtrando = Boolean(casa || uf);
+  const partido = partidos.find((x) => x.toUpperCase() === texto(sp.partido)?.toUpperCase());
+  const lista = todos.filter((p) => (!casa || p.casa === casa) && (!uf || p.uf === uf) && (!partido || p.partido === partido));
+  const filtrando = Boolean(casa || uf || partido);
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="font-serif text-2xl font-bold">Parlamentares</h1>
       {/* Formulário GET: funciona sem JavaScript e o resultado fica no endereço. */}
-      <form action="/parlamentares" className="flex flex-wrap items-end gap-2" key={`${casa}-${uf}`}>
+      <form action="/parlamentares" className="flex flex-wrap items-end gap-2" key={`${casa}-${uf}-${partido}`}>
         <label className="fieldset py-0">
           <span className="fieldset-legend pb-1 pt-0 text-xs font-normal text-base-content/70">Casa</span>
           <select name="casa" defaultValue={casa ?? ''} className="select select-sm w-36">
             <option value="">Todas</option>
             <option value="camara">{nomeCasa('camara')}</option>
             <option value="senado">{nomeCasa('senado')}</option>
+          </select>
+        </label>
+        <label className="fieldset py-0">
+          <span className="fieldset-legend pb-1 pt-0 text-xs font-normal text-base-content/70">Partido</span>
+          <select name="partido" defaultValue={partido ?? ''} className="select select-sm w-36">
+            <option value="">Todos</option>
+            {partidos.map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
         </label>
         <label className="fieldset py-0">

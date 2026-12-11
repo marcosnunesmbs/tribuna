@@ -33,11 +33,19 @@ const memo = (f) => {
 };
 
 // Devolve { lidas, novas } e chama log(texto) a cada parlamentar.
-export async function coletar(db, { dias = 30, log = console.log, deveParar = () => false, aoAvancar = () => {} } = {}) {
-  const fim = dia(new Date());
-  const inicio = dia(new Date(Date.now() - dias * 86_400_000));
+// Execução normal: todos os ativos, últimos `dias`. Execução avulsa: só `parlamentarIds` (ativos)
+// e o período `de`..`ate` ('AAAA-MM-DD').
+export async function coletar(db, {
+  dias = 30, parlamentarIds = null, de = null, ate = null,
+  log = console.log, deveParar = () => false, aoAvancar = () => {},
+} = {}) {
+  const fim = ate ?? dia(new Date());
+  const inicio = de ?? dia(new Date(Date.now() - dias * 86_400_000));
+  const soAlguns = Array.isArray(parlamentarIds) && parlamentarIds.length > 0;
   const [parlamentares] = await db.query(
-    'SELECT id, casa, id_oficial, nome, partido, uf FROM parlamentares WHERE ativo ORDER BY casa, nome',
+    `SELECT id, casa, id_oficial, nome, partido, uf FROM parlamentares
+      WHERE ativo${soAlguns ? ' AND id IN (?)' : ''} ORDER BY casa, nome`,
+    soAlguns ? [parlamentarIds] : [],
   );
 
   // Partido e UF atuais segundo a Casa (troca de partido acontece). O nome fica como cadastrado.

@@ -59,12 +59,15 @@ export async function situacaoMotores() {
 
 export const rotuloMotor = (motor, modelo) => (motor === 'palavras-chave' ? motor : `${motor}/${modelo || 'padrão'}`);
 
+// Modelo que de fato vai na chamada (o padrão do motor quando nenhum foi escolhido). Vazio no agy sem modelo.
+export const modeloEfetivo = (motor, modelo) => (modelo || MOTORES[motor]?.modeloPadrao || '').trim();
+
 // Chama a IA. Devolve { resposta, uso }: a resposta já lida do JSON (ainda não conferida) e o uso
 // normalizado { entrada, entradaCache, saida, raciocinio, custo, idExterno } (null se o motor não informa).
 export async function perguntar(motor, modelo, prompt) {
   const m = MOTORES[motor];
   if (!m || m.tipo === 'interno') throw new Error(`Motor sem IA: ${motor}`);
-  const mod = (modelo || m.modeloPadrao).trim();
+  const mod = modeloEfetivo(motor, modelo);
   if (!MODELO_VALIDO.test(mod)) throw new Error('Nome de modelo inválido.');
   if (motor === 'gemini') return gemini(mod, prompt);
   if (motor === 'openrouter') return openrouter(mod, prompt);

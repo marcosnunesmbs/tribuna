@@ -1,11 +1,11 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
-import { BarraMenu, DockMenu, ICONES, type ItemMenu } from '@/app/componentes/menu';
+import { DockMenu, ICONES, MenuVertical, type ItemMenu } from '@/app/componentes/menu';
 
 const ABAS: ItemMenu[] = [
-  { href: '/admin/estatisticas', rotulo: 'Estatísticas', curto: 'Números', icone: ICONES.estatisticas },
   { href: '/admin', rotulo: 'Fila', curto: 'Fila', icone: ICONES.fila },
+  { href: '/admin/estatisticas', rotulo: 'Estatísticas', curto: 'Números', icone: ICONES.estatisticas },
   { href: '/admin/temas', rotulo: 'Temas', curto: 'Temas', icone: ICONES.temas },
   { href: '/admin/parlamentares', rotulo: 'Parlamentares', curto: 'Pessoas', icone: ICONES.parlamentares },
   { href: '/admin/robo', rotulo: 'Robô e IA', curto: 'Robô', icone: ICONES.robo },
@@ -19,9 +19,22 @@ const Contador = ({ n }: { n: number }) => (
 );
 
 // `pendentes`: citações aguardando decisão, mostradas na aba "Fila".
-// No computador, barra no topo; no celular, barra fixa embaixo (ao alcance do polegar).
-export function NavAdmin({ pendentes }: { pendentes: number }) {
+function useItens(pendentes: number) {
   const caminho = usePathname();
+  const ativa = (href: string) => (href === '/admin' ? caminho === href : caminho.startsWith(href));
+  const itens = ABAS.map((a) => (a.href === '/admin' && pendentes > 0 ? { ...a, extra: <Contador n={pendentes} /> } : a));
+  return { itens, ativa };
+}
+
+/** Computador: menu na coluna da esquerda, como o do site. */
+export function MenuAdmin({ pendentes }: { pendentes: number }) {
+  const { itens, ativa } = useItens(pendentes);
+  return <MenuVertical itens={itens} ativa={ativa} rotulo="Painel" />;
+}
+
+/** Celular: barra fixa embaixo. Sempre montada quando logado, então guarda também o "não contar". */
+export function DockAdmin({ pendentes }: { pendentes: number }) {
+  const { itens, ativa } = useItens(pendentes);
   // Uma vez por sessão do navegador: garante que este navegador de admin não entra nas estatísticas.
   useEffect(() => {
     try {
@@ -32,12 +45,5 @@ export function NavAdmin({ pendentes }: { pendentes: number }) {
     }
     void fetch('/admin/nao-contar', { method: 'POST' }).catch(() => {});
   }, []);
-  const ativa = (href: string) => (href === '/admin' ? caminho === href : caminho.startsWith(href));
-  const itens = ABAS.map((a) => (a.href === '/admin' && pendentes > 0 ? { ...a, extra: <Contador n={pendentes} /> } : a));
-  return (
-    <>
-      <BarraMenu itens={itens} ativa={ativa} rotulo="Painel" className="bg-base-100 p-1 shadow-sm" />
-      <DockMenu itens={itens} ativa={ativa} rotulo="Painel" id="nav-admin-movel" />
-    </>
-  );
+  return <DockMenu itens={itens} ativa={ativa} rotulo="Painel" id="nav-admin-movel" />;
 }

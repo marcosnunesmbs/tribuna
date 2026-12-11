@@ -347,9 +347,11 @@ export type ConfigRobo = {
 
 export type Execucao = {
   id: number;
-  origem: 'manual' | 'agendada' | 'terminal';
+  origem: 'manual' | 'agendada' | 'terminal' | 'avulsa';
   motor: string;
   dias: number;
+  // Só na execução avulsa (scripts/avulsa.mjs): parlamentares, temas e período, com nomes.
+  filtros: { parlamentares: { id: number; nome: string }[]; temas: { slug: string; nome: string }[]; de: string; ate: string } | null;
   inicio: string;
   fim: string | null;
   status: 'rodando' | 'ok' | 'erro' | 'interrompida';
@@ -383,7 +385,7 @@ export async function carregarRobo(padrao: ConfigRobo) {
     agendamento: { ...padrao.agendamento, ...(salvo.agendamento ?? {}) },
   };
   const linhas = await consultar<Record<string, unknown>>(
-    `SELECT id, origem, motor, dias, DATE_FORMAT(inicio, '%Y-%m-%dT%H:%i:%s') AS inicio,
+    `SELECT id, origem, motor, dias, filtros, DATE_FORMAT(inicio, '%Y-%m-%dT%H:%i:%s') AS inicio,
             DATE_FORMAT(fim, '%Y-%m-%dT%H:%i:%s') AS fim, status,
             falas_lidas AS falasLidas, falas_novas AS falasNovas, analisadas, citacoes_novas AS citacoesNovas,
             rejeitadas, erros, COALESCE(log, '') AS log
@@ -399,6 +401,7 @@ export async function carregarRobo(padrao: ConfigRobo) {
     ...r,
     id: Number(r.id),
     dias: Number(r.dias),
+    filtros: json<Execucao['filtros']>(r.filtros, null),
     falasLidas: Number(r.falasLidas),
     falasNovas: Number(r.falasNovas),
     analisadas: Number(r.analisadas),
@@ -765,4 +768,46 @@ export async function salvarPrecoIa(motor: string, modelo: string, preco: { entr
       JSON.stringify({ ...porToken, raciocinio: porToken.saida, faixas: [] }), motor, modelo],
   );
   return r.affectedRows;
+}
+
+// ---------- Reset geral (painel → Configurações) ----------
+// Apaga o que o robô e o site produziram (falas, citações, fila, execuções, uso da IA, estatísticas).
+// Ficam os cadastros (`parlamentares`, `temas`) e as configurações: `configuracoes`
+// (robô), `parametros` (tela de configurações) e `precos_ia` (preços manuais da IA).
+// Ordem: filhas antes das mães (as chaves estrangeiras ficam desligadas só nesta conexão).
+export const TABELAS_RESET = [
+  { tabela: 'estatisticas_diarias', rotulo: 'Estatísticas' },
+  { tabela: 'publicacoes', rotulo: 'Publicações em redes' },
+  { tabela: 'uso_ia', rotulo: 'Uso e custo da IA' },
+  { tabela: 'citacao_temas', rotulo: 'Temas das citações' },
+  { tabela: 'citacoes', rotulo: 'Citações (fila e publicadas)' },
+  { tabela: 'falas', rotulo: 'Falas coletadas' },
+  { tabela: 'execucoes', rotulo: 'Histórico do robô' },
+] as const;
+
+export async function contarParaReset() {
+  const partes = TABELAS_RESET.map((t) => `SELECT '${t.tabela}' AS tabela, COUNT(*) AS n FROM ${t.tabela}`);
+  const linhas = await consultar<{ tabela: string; n: number }>(partes.join(' UNION ALL '));
+  const n = new Map(linhas.map((l) => [l.tabela, Number(l.n)]));
+  return TABELAS_RESET.map((t) => ({ ...t, n: n.get(t.tabela) ?? 0 }));
+}
+
+/** Devolve 'ocupado' se o robô estiver rodando (mesma trava da execução); senão apaga e devolve 'ok'. */
+export async function resetarBanco(): Promise<'ok' | 'ocupado'> {
+  const con = await banco().getConnection();
+  try {
+    const [[{ ok }]] = await con.query<RowDataPacket[]>("SELECT GET_LOCK('tribuna_execucao', 0) AS ok");
+    if (ok !== 1) return 'ocupado';
+    try {
+      await con.query('SET FOREIGN_KEY_CHECKS = 0');
+      // TRUNCATE também zera os AUTO_INCREMENT: os ids recomeçam do 1.
+      for (const { tabela } of TABELAS_RESET) await con.query(`TRUNCATE TABLE ${tabela}`);
+    } finally {
+      await con.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+      await con.query("SELECT RELEASE_LOCK('tribuna_execucao')").catch(() => {});
+    }
+    return 'ok';
+  } finally {
+    con.release();
+  }
 }

@@ -27,7 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     item('/', maisRecente),
     item('/sobre'),
     // Índices do menu: mudam quando entra citação nova. A busca fica fora (sempre noindex).
-    ...(citacoes.length > 0 ? [item('/parlamentares', maisRecente), item('/temas', maisRecente)] : []),
+    ...(citacoes.length > 0 ? [item('/parlamentares', maisRecente), item('/partidos', maisRecente), item('/temas', maisRecente)] : []),
     ...[...parlamentares].map(([caminho, data]) => item(caminho, data)),
     ...[...temas].map(([caminho, data]) => item(caminho, data)),
     ...[...grupos].map(([caminho, data]) => item(caminho, data)),
