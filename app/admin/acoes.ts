@@ -114,6 +114,9 @@ export async function adicionarParlamentar(form: FormData) {
     partido: texto(form, 'partido'),
     uf: texto(form, 'uf'),
   });
+  // Sem isto, o roteador reaproveita a tela guardada do mesmo endereço (?aviso=...) a partir do segundo
+  // clique, e o botão não vira "acompanhado".
+  revalidatePath('/', 'layout');
   redirect(comAviso(voltar(form, '/admin/parlamentares'), 'parlamentar-acompanhado'));
 }
 
@@ -121,6 +124,7 @@ export async function trocarParlamentar(form: FormData) {
   await exigirAdmin();
   const casa = texto(form, 'casa') as Parlamentar['casa'];
   const ativo = await alternarParlamentar(casa === 'senado' ? 'senado' : 'camara', Number(texto(form, 'id')));
+  revalidatePath('/', 'layout');
   redirect(comAviso(voltar(form, '/admin/parlamentares'), ativo ? 'parlamentar-ativado' : 'parlamentar-desativado'));
 }
 
@@ -139,21 +143,28 @@ const motorDoForm = (f: FormData): Motor => {
 export async function salvarRobo(form: FormData) {
   await exigirAdmin();
   const { config } = await carregarRobo(CONFIG_PADRAO);
-  const modelos = { ...config.modelos };
-  for (const id of Object.keys(MOTORES)) {
-    const valor = texto(form, `modelo_${id}`);
-    if (form.has(`modelo_${id}`)) modelos[id] = MODELO_VALIDO.test(valor) ? valor : modelos[id];
+  // Cada aba do painel salva só a sua parte: "motor" (motor, modelos, paralelo) ou "agendamento"
+  // (agendamento, dias, limite). O resto fica como estava.
+  const secao = texto(form, 'secao') === 'agendamento' ? 'agendamento' : 'motor';
+  const nova = { ...config, modelos: { ...config.modelos } };
+  if (secao === 'motor') {
+    for (const id of Object.keys(MOTORES)) {
+      const valor = texto(form, `modelo_${id}`);
+      if (form.has(`modelo_${id}`)) nova.modelos[id] = MODELO_VALIDO.test(valor) ? valor : nova.modelos[id];
+    }
+    nova.motor = motorDoForm(form);
+    nova.paralelo = inteiro(form, 'paralelo', 1, PARALELO_MAX, config.paralelo);
+  } else {
+    nova.agendamento = { ativo: form.get('agendado') === 'on', intervaloHoras: inteiro(form, 'intervalo', 1, 168, 6) };
+    nova.dias = inteiro(form, 'dias', 1, 60, config.dias);
+    nova.limite = inteiro(form, 'limite', 1, 500, config.limite);
   }
   await salvarConfigRobo({
-    motor: motorDoForm(form),
-    modelos,
-    agendamento: { ativo: form.get('agendado') === 'on', intervaloHoras: inteiro(form, 'intervalo', 1, 168, 6) },
-    dias: inteiro(form, 'dias', 1, 60, 3),
-    limite: inteiro(form, 'limite', 1, 500, 40),
-    paralelo: inteiro(form, 'paralelo', 1, PARALELO_MAX, 1),
+    motor: nova.motor, modelos: nova.modelos, agendamento: nova.agendamento,
+    dias: nova.dias, limite: nova.limite, paralelo: nova.paralelo,
   });
   revalidatePath('/admin/robo');
-  redirect(comAviso('/admin/robo', 'robo-salvo'));
+  redirect(comAviso(`/admin/robo?aba=${secao}`, 'robo-salvo'));
 }
 
 export async function executarAgora(form: FormData) {
@@ -172,7 +183,7 @@ export async function testarMotorAcao(form: FormData) {
   const quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).format(new Date());
   await guardarTesteMotor({ ...r, quando });
   revalidatePath('/admin/robo');
-  redirect(comAviso('/admin/robo', r.ok ? 'teste-ok' : 'teste-erro'));
+  redirect(comAviso('/admin/robo?aba=motor', r.ok ? 'teste-ok' : 'teste-erro'));
 }
 
 // Só a seleção: analisa as falas que já aguardam análise, sem coletar (até o limite configurado).
@@ -225,7 +236,7 @@ export async function executarAvulsaAcao(form: FormData) {
   const r = await dispararAvulsa(entrada, ajustes);
   revalidatePath('/admin/robo');
   const aviso = r.estado === 'iniciada' ? 'avulsa-iniciada' : r.estado === 'ocupada' ? 'execucao-ocupada' : 'avulsa-invalida';
-  redirect(comAviso('/admin/robo', aviso));
+  redirect(comAviso('/admin/robo?aba=avulsa', aviso));
 }
 
 // Devolve à seleção as falas de um período (exceto as de citação já decidida) e já dispara a execução.

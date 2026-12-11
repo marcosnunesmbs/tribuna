@@ -48,7 +48,9 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   larguras fixas, nunca aleatórias). A coluna da direita fica num `Suspense` próprio no `app/layout.tsx`.
   Mudar só os parâmetros da mesma rota (`?mostrar`, abas, filtros) não mostra o esqueleto: a tela atual
   fica até a nova chegar. Exceção: o "Carregar mais" do feed (`CarregarMais.tsx`, `useLinkStatus` + portal)
-  mostra "Carregando…" no botão e dois cartões-esqueleto abaixo da lista. Mudou o desenho de uma página?
+  mostra "Carregando…" no botão e dois cartões-esqueleto abaixo da lista; e as abas do `/admin/robo`
+  (`Abas.tsx`: spinner na aba clicada e `AbaEsqueleto` no lugar do conteúdo, por `data-carregando` +
+  `group-has-*`). Mudou o desenho de uma página?
   Ajuste o esqueleto dela.
 - Novidades (stories) no topo da home: `app/componentes/stories/`. O servidor
   manda as publicadas cuja fala é dos últimos `stories_dias` dias (configuração do painel, 1 a 365, padrão 14; `montar.ts`, pela
@@ -70,7 +72,9 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   Classes de cor montadas por variável (`bg-${x}`) não são geradas: escreva a classe inteira.
 - Tailwind fixado em 4.3.3: a partir da 4.3.4 o `@tailwindcss/node` exige `magic-string` só-ESM,
   que o Turbopack do Next 16.5 não carrega. Só suba junto com o Next e rode `npm run build`.
-- Toasts do painel: a ação redireciona com `comAviso(url, código)`; textos em `lib/avisos.ts`.
+- Toasts do painel: a ação redireciona com `comAviso(url, código)`; textos em `lib/avisos.ts`. Antes do
+  `redirect`, sempre `revalidatePath`: sem ele, do segundo clique em diante o roteador reaproveita a tela
+  guardada do mesmo endereço `?aviso=` e a página não mostra a mudança.
   Botão de formulário com carregamento: `app/componentes/BotaoEnviar.tsx`.
 - Marca: `app/componentes/Simbolo.tsx` (púlpito-balão, um desenho só para site, favicon e imagens;
   `SimboloCompacto` no favicon). Imagens geradas com `next/og` (`lib/og.tsx`, fontes em `assets/fontes`):
@@ -164,7 +168,9 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     = motor e origem (`terminal`/`manual`/`agendada`, a mesma de `execucoes`, ou `teste` no "Testar motor", que descarrega na hora).
     Entrada/saída do trace em `scripts/rastreio-formato.mjs` (puro, testado). Palavras-chave não gera trace.
   - `scripts/importar.mjs`: terminal. `lib/robo.ts`: disparo manual, teste de motor e agendador
-    (ligado em `instrumentation.ts`, confere a cada minuto). Painel em `/admin/robo`.
+    (ligado em `instrumentation.ts`, confere a cada minuto). Painel em `/admin/robo`, em abas por `?aba=`
+    (executar, avulsa, motor, agendamento, custo, historico; cada aba só carrega o que mostra, e as ações
+    voltam para a aba de origem). `salvarRobo` grava só a parte da aba (`secao` = motor ou agendamento).
   - Esses módulos recebem a conexão pronta e não importam `conexao.mjs` (o `new URL(..., import.meta.url)`
     dele faria o bundler do Next tratar `.env.local` como arquivo).
   - Claude Code: `claude -p` com prompt pela entrada padrão, `--tools ''`, resposta em `structured_output`.

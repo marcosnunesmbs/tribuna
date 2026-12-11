@@ -115,6 +115,23 @@ export function GrupoEsqueleto({ logo }: { logo: boolean }) {
   );
 }
 
+/** Conteúdo de uma aba do painel (sem cartão): duas seções separadas por linha. */
+export function AbaEsqueleto() {
+  return (
+    <Carregando rotulo="Carregando a aba…" className="flex flex-col divide-y divide-base-300">
+      {[0, 1].map((s) => (
+        <div key={s} className="flex flex-col gap-3 py-6 first:pt-0">
+          <Bloco className="h-6 w-48" />
+          <Bloco className="h-4 w-full" />
+          <Bloco className="h-4 w-5/6" />
+          <Bloco className="h-4 w-2/3" />
+          <Bloco className="mt-2 h-10 w-36" />
+        </div>
+      ))}
+    </Carregando>
+  );
+}
+
 /** Painel: título e seções em cartão. */
 export function PainelEsqueleto({ secoes = 2 }: { secoes?: number }) {
   return (

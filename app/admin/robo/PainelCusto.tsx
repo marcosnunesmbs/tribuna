@@ -30,7 +30,7 @@ function serieCompleta(p: Painel) {
 
 function Cartao({ titulo, valor, nota }: { titulo: string; valor: string; nota: React.ReactNode }) {
   return (
-    <div className="rounded-box border border-base-300 p-4">
+    <div>
       <h3 className="text-sm text-base-content/70">{titulo}</h3>
       <p className="font-serif text-2xl font-bold tabular-nums">{valor}</p>
       <p className="text-xs text-base-content/60">{nota}</p>
@@ -87,17 +87,16 @@ function FormPreco({ motor, modelo, preco, voltar }: { motor: string; modelo: st
 }
 
 export function PainelCusto({ p, periodo }: { p: Painel; periodo: PeriodoCusto }) {
-  const voltar = `/admin/robo?custo=${periodo}#custo`;
+  const voltar = `/admin/robo?aba=custo&custo=${periodo}`;
   const porCitacao = p.publicadas ? (p.custo - p.testes) / p.publicadas : null;
   const semPrecoModelos = p.porModelo.filter((m) => m.semPreco > 0);
   return (
-    <section id="custo" className="card scroll-mt-20 border border-base-300 bg-base-100">
-      <div className="card-body gap-4">
+    <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="card-title font-serif">Custo da IA</h2>
+          <p className="text-sm text-base-content/70">Gasto com a IA paga, por período.</p>
           <div className="join" role="group" aria-label="Período do custo">
             {PERIODOS_CUSTO.map((n) => (
-              <Link key={n} href={`/admin/robo?custo=${n}#custo`} scroll={false}
+              <Link key={n} href={`/admin/robo?aba=custo&custo=${n}`} scroll={false}
                 className={`btn join-item btn-sm ${n === periodo ? 'btn-primary' : ''}`} aria-current={n === periodo ? 'page' : undefined}>
                 {n === 'tudo' ? 'Tudo' : `${n} dias`}
               </Link>
@@ -170,7 +169,6 @@ export function PainelCusto({ p, periodo }: { p: Painel; periodo: PeriodoCusto }
             </p>
           </>
         )}
-      </div>
     </section>
   );
 }

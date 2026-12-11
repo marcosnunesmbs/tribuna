@@ -31,11 +31,14 @@ function BotaoExecutar({ disabled }: { disabled: boolean }) {
   );
 }
 
-function Escolhas({ titulo, nome, opcoes, marcados, alternar, busca }: {
-  titulo: string; nome: string; opcoes: Opcao[]; marcados: Set<string>; alternar: (v: string) => void; busca?: boolean;
+// Lista inteira, sem caixa de rolagem. Com `marcarTodos`, a primeira linha marca ou desmarca todos.
+function Escolhas({ titulo, nome, opcoes, marcados, alternar, marcarTodos, busca }: {
+  titulo: string; nome: string; opcoes: Opcao[]; marcados: Set<string>; alternar: (v: string) => void;
+  marcarTodos?: (todos: boolean) => void; busca?: boolean;
 }) {
   const [filtro, setFiltro] = useState('');
   const f = semAcento(filtro.trim());
+  const todos = opcoes.length > 0 && opcoes.every((o) => marcados.has(o.valor));
   return (
     <fieldset className="fieldset min-w-0 py-0">
       <legend className="fieldset-legend">
@@ -48,7 +51,16 @@ function Escolhas({ titulo, nome, opcoes, marcados, alternar, busca }: {
           className="input input-sm w-full"
         />
       )}
-      <div className="max-h-56 overflow-y-auto rounded-box border border-base-300 p-1">
+      <div className="rounded-box border border-base-300 p-1">
+        {marcarTodos && opcoes.length > 1 && (
+          <label className="flex cursor-pointer items-center gap-2 rounded border-b border-base-300 px-2 py-1 hover:bg-base-200">
+            <input
+              type="checkbox" checked={todos} onChange={() => marcarTodos(!todos)}
+              className="checkbox checkbox-sm checkbox-primary"
+            />
+            <span className="text-sm font-semibold">Todos</span>
+          </label>
+        )}
         {opcoes.map((o) => {
           // Escondido pela busca continua no formulário se estiver marcado.
           const visivel = !f || marcados.has(o.valor) || semAcento(`${o.nome} ${o.detalhe}`).includes(f);
@@ -104,17 +116,20 @@ export function ExecucaoAvulsa({ parlamentares, temas, motores, padrao, paralelo
   const semFiltro = selP.size === 0 && selT.size === 0;
 
   return (
-    <form ref={formRef} action={executarAvulsaAcao} className="flex flex-col gap-3 rounded-box border border-base-300 p-3">
+    <form ref={formRef} action={executarAvulsaAcao} className="flex flex-col gap-4">
       <input type="hidden" name="assinatura" value={assinatura} />
-      <p className="text-sm">
-        <b>Execução avulsa.</b> Só os parlamentares e/ou temas escolhidos, num período de até 365 dias. Com
+      <p className="text-sm text-base-content/70">
+        Só os parlamentares e/ou temas escolhidos, num período de até 365 dias. Com
         parlamentar, coleta as falas deles no período; só com tema, analisa o que já está no banco. Nunca mexe em fala
         que já tem citação (pendente, publicada ou descartada). Com tema, a IA recebe só os temas escolhidos e também
         revê falas analisadas antes sem citação: serve para procurar um tema novo em falas antigas.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid items-start gap-3 sm:grid-cols-2">
         <Escolhas titulo="Parlamentares" nome="parlamentares" opcoes={parlamentares} marcados={selP} alternar={alternar(setSelP)} busca />
-        <Escolhas titulo="Temas" nome="temas" opcoes={temas} marcados={selT} alternar={alternar(setSelT)} />
+        <Escolhas
+          titulo="Temas" nome="temas" opcoes={temas} marcados={selT} alternar={alternar(setSelT)}
+          marcarTodos={(t) => setSelT(new Set(t ? temas.map((x) => x.valor) : []))}
+        />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="fieldset py-0">
