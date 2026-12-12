@@ -234,8 +234,11 @@ export function Leitor({ grupos, inicio, aoFechar, marcar = true }: {
         </div>
 
         <footer className="flex flex-col gap-3 border-t border-base-300 px-4 py-3">
-          {story.temas.length > 0 && (
+          {(story.temas.length > 0 || story.projetos.length > 0) && (
             <div className="flex flex-wrap gap-1.5">
+              {story.projetos.map((p) => (
+                <Link key={p.href} href={p.href} title={p.titulo} className="badge badge-soft badge-neutral badge-sm">{p.nome}</Link>
+              ))}
               {story.temas.map((t) => (
                 <Link key={t.slug} href={urlTema(t.slug)} className="badge badge-outline badge-sm">{t.nome}</Link>
               ))}

@@ -14,6 +14,7 @@ export type Story = {
   publicadaEm: number; // ms desde 1970
   trecho: string;
   temas: { slug: string; nome: string }[];
+  projetos: { href: string; nome: string; titulo: string }[]; // acompanhados, como no cartão do feed
   fonte: { href: string; rotulo: string } | null; // texto oficial
   video: string | null; // vídeo só da fala, ou a sessão no ponto
   links: ReturnType<typeof linksDeCompartilhamento>;
