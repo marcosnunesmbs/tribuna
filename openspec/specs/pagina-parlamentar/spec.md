@@ -60,19 +60,19 @@ nome, partido-UF, cargo e quantidade de citações.
 - **THEN** a prévia mostra o nome, o cargo e a imagem com a foto do parlamentar
 
 ### Requirement: Aba Votos no perfil
-A página do parlamentar SHALL ter a aba "Votos" como primeira aba, fixa e visualmente separada das abas de
-tema, que continuam rolando de lado. O perfil MUST abrir em "Todas" (as citações); "Votos" fica em
-`?aba=votos`. A aba lista os votos do parlamentar nas votações principais de projetos acompanhados, da mais
-recente para a mais antiga, paginada em 20.
+A página do parlamentar SHALL ter as abas "Mandato" e "Votos", nessa ordem, como primeiras abas, fixas e
+visualmente separadas das abas de tema, que continuam rolando de lado. O perfil MUST abrir em "Todas" (as
+citações); "Mandato" fica em `?aba=mandato` e "Votos" em `?aba=votos`. A aba Votos lista os votos do parlamentar
+nas votações principais de projetos acompanhados, da mais recente para a mais antiga, paginada em 20.
 
 #### Scenario: Abertura do perfil
 - **WHEN** o visitante abre o perfil da deputada fictícia Maria Exemplo
-- **THEN** a aba "Todas" está selecionada, com as citações, e "Votos" aparece como primeira aba, separada dos temas
+- **THEN** a aba "Todas" está selecionada, com as citações, e "Mandato" e "Votos" aparecem como primeiras abas, separadas dos temas
 
 #### Scenario: Muitos temas
 - **GIVEN** um parlamentar com citações em 12 temas
 - **WHEN** o visitante rola as abas de tema para a direita
-- **THEN** a aba "Votos" continua visível à esquerda
+- **THEN** as abas "Mandato" e "Votos" continuam visíveis à esquerda
 
 ### Requirement: Conteúdo da aba Votos
 Cada item da aba Votos SHALL mostrar o voto, a data, o projeto (sigla, número, ano e apelido), o turno, o
