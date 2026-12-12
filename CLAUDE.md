@@ -15,6 +15,7 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     npm run votacoes      # votações do Plenário, últimos 3 dias; `-- --de=AAAA-MM-DD --ate=… --casa=camara`, `--pauta`, `--situacao`
     npm test              # testes do importador
     npm run build
+    docker compose up -d --build   # site em contêiner (sem o MySQL); variáveis no .env, ver docker-compose.yml
 
 ## Estrutura
 
@@ -275,6 +276,9 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   Janela com a contagem do que some e frase `APAGAR TUDO` (`lib/reset.ts`), conferida também na ação.
   Pega as travas `GET_LOCK` do robô (`tribuna_execucao`) e da coleta de votações (`tribuna_votacoes`): com
   qualquer uma rodando, não apaga nada. Tabela nova de dados entra em `TABELAS_RESET`.
+- Docker: `Dockerfile` (node 22, três estágios, `npm prune --omit=dev`, roda como `node`) e `docker-compose.yml` só com o
+  site; o MySQL fica fora (`DATABASE_URL`, `host.docker.internal` para banco na mesma máquina). `SITE_URL` vai também
+  como argumento de build. Ao iniciar roda `scripts/banco.mjs` (`BANCO_AO_INICIAR=0` pula). Volume no `.next/cache`.
 - `docs/ESPECIFICACAO.md`: etapas e decisões. Leia antes de começar uma etapa.
 
 ## Regras do produto

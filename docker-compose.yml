@@ -1,0 +1,62 @@
+# Tribuna em contêiner. O MySQL não está aqui: use um banco existente em DATABASE_URL.
+#
+#   cp .env.example .env      # preencha; o compose lê o .env desta pasta
+#   docker compose up -d --build
+#
+# Banco na mesma máquina (fora do Docker): use o host "host.docker.internal" na DATABASE_URL,
+# ex.: mysql://tribuna:senha@host.docker.internal:3306/tribuna
+#
+# Comandos de terminal dentro do contêiner:
+#   docker compose exec tribuna npm run importar -- 7
+#   docker compose exec tribuna npm run votacoes
+#   docker compose exec tribuna npm run migrar      # carga inicial de data/*.json
+
+services:
+  tribuna:
+    build:
+      context: .
+      args:
+        # Vai para os links absolutos gerados no build; mude e reconstrua (--build) se o domínio mudar.
+        SITE_URL: "${SITE_URL:?Defina SITE_URL (endereço público, ex.: https://tribuna.org.br)}"
+    image: tribuna:latest
+    restart: unless-stopped
+    ports:
+      - "${PORTA:-3000}:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Obrigatórias
+      DATABASE_URL: "${DATABASE_URL:?Defina DATABASE_URL (mysql://usuario:senha@host:3306/banco)}"
+      ADMIN_SENHA: "${ADMIN_SENHA:?Defina ADMIN_SENHA (senha do painel /admin)}"
+      SITE_URL: "${SITE_URL}"
+
+      # IA do robô: só a do motor escolhido em /admin/robo. Vazias = só palavras-chave.
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+
+      # "desligado" para não rodar o agendador do robô e da coleta de votações nesta instância.
+      AGENDADOR: "${AGENDADOR:-}"
+
+      # Aplica db/esquema.sql e as alterações ao iniciar (idempotente). 0 para pular.
+      BANCO_AO_INICIAR: "${BANCO_AO_INICIAR:-1}"
+
+      # Langfuse (opcional): sem as três, nada é enviado.
+      LANGFUSE_PUBLIC_KEY: "${LANGFUSE_PUBLIC_KEY:-}"
+      LANGFUSE_SECRET_KEY: "${LANGFUSE_SECRET_KEY:-}"
+      LANGFUSE_BASE_URL: "${LANGFUSE_BASE_URL:-}"
+      LANGFUSE_TRACING_ENVIRONMENT: "${LANGFUSE_TRACING_ENVIRONMENT:-}"
+
+      # Horários do robô e das votações em Brasília.
+      TZ: America/Sao_Paulo
+    volumes:
+      # Cache do otimizador de imagens (fotos dos parlamentares) entre reinícios.
+      - cache-next:/app/.next/cache
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/sobre').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  cache-next:
