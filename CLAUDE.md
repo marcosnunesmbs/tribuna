@@ -279,6 +279,8 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
 - Docker: `Dockerfile` (node 22, três estágios, `npm prune --omit=dev`, roda como `node`) e `docker-compose.yml` só com o
   site; o MySQL fica fora (`DATABASE_URL`, `host.docker.internal` para banco na mesma máquina). `SITE_URL` vai também
   como argumento de build. Ao iniciar roda `scripts/banco.mjs` (`BANCO_AO_INICIAR=0` pula). Volume no `.next/cache`.
+  Portas por variável: `PORTA` (publicada na máquina, padrão 3000) e `PORT` (dentro do contêiner, padrão 3000).
+  O layout raiz é `force-dynamic` para o build não precisar do banco.
 - `docs/ESPECIFICACAO.md`: etapas e decisões. Leia antes de começar uma etapa.
 
 ## Regras do produto

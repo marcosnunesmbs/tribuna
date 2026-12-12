@@ -9,4 +9,4 @@ openspec
 tsconfig.tsbuildinfo
 npm-debug.log*
 Dockerfile
-docker-compose.yml
+docker-compose*.yml
