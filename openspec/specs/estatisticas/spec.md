@@ -19,7 +19,8 @@ evento individual.
 
 ### Requirement: Contagem de aberturas
 O sistema SHALL contar uma abertura quando a página de uma citação publicada, de um parlamentar, de
-um tema, de um partido ou de um estado é exibida no navegador. Recarregar a mesma página na mesma aba MUST NOT contar de novo.
+um tema, de um partido, de um estado, de um projeto acompanhado ou de uma votação de projeto acompanhado é
+exibida no navegador. Recarregar a mesma página na mesma aba MUST NOT contar de novo.
 
 #### Scenario: Recarregar
 - **GIVEN** o visitante abriu `/citacao/c1`
@@ -33,6 +34,10 @@ um tema, de um partido ou de um estado é exibida no navegador. Recarregar a mes
 #### Scenario: Buscador
 - **WHEN** o Googlebot renderiza `/citacao/c1`
 - **THEN** nenhuma abertura é contada
+
+#### Scenario: Página do projeto
+- **WHEN** o visitante abre `/projeto/plp-10-2026` pela primeira vez na aba
+- **THEN** uma abertura é contada para o projeto `plp-10-2026`
 
 ### Requirement: Origem da abertura
 Cada abertura MUST ser atribuída a uma origem: a rede da marca `de` do link (WhatsApp, Telegram, X,

@@ -187,7 +187,7 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     Antigravity: `agy -p=<texto>` exige o texto na linha de comando (limite do Windows), então a fala vai
     em `entrada.md` numa pasta temporária vazia; resposta em `structured_output`. CLIs só com
     `NODE_ENV` diferente de production ou `IA_CLI=1`.
-- Votações do Plenário (área Projetos; mudança `openspec/changes/projetos-votacoes`):
+- Votações do Plenário (área Projetos; specs `votacoes`, `pagina-projeto` e `resultado-votacao` em `openspec/specs/`):
   - `scripts/votacoes.mjs` (puro, testado): `normalizarVoto`, `placar`, `classificar` (principal, destaque,
     procedimento, redação final, a classificar; regras por frases reais), `projetoCitado`, `turno`, `quorum`
     (PEC 308/49, PLP 257/41), `slugProjeto`/`lerSlug`, `partidosDaOrientacao`, `tituloResultado` (sem IA),

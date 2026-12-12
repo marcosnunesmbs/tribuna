@@ -20,7 +20,9 @@ Fora do escopo:
 
 ### Requirement: Só citações publicadas
 O sistema MUST mostrar no feed e nas páginas públicas apenas citações com status publicada, da
-mais recente para a mais antiga pela data da fala.
+mais recente para a mais antiga pela data da fala. O feed da home MUST também mostrar os resultados de
+votação publicados, intercalados com as citações pela data e hora da votação; resultados pendentes ou
+descartados MUST NOT aparecer.
 
 #### Scenario: Citação pendente não aparece
 - GIVEN uma citação com status pendente
@@ -31,6 +33,11 @@ mais recente para a mais antiga pela data da fala.
 - GIVEN uma citação pendente ou descartada com id `c1`
 - WHEN o visitante abre `/citacao/c1`
 - THEN o sistema responde "não encontrado" (404)
+
+#### Scenario: Resultado publicado no feed
+- **GIVEN** uma citação de ontem e um resultado publicado de uma votação de hoje
+- **WHEN** o visitante abre a home
+- **THEN** o resultado aparece antes da citação
 
 ### Requirement: Filtros do feed
 A página `/busca` MUST permitir filtrar as citações publicadas por texto livre, parlamentar, tema,
@@ -174,10 +181,10 @@ Parlamentar ou tema com citação publicada MUST ter link para a sua página; os
 - **THEN** ela informa que o Senado não fornece hora da fala nem vídeo por pronunciamento
 
 ### Requirement: Home com carregar mais
-A home MUST mostrar as citações publicadas da mais recente para a mais antiga, começando com 5. Um
-botão "Carregar mais" SHALL acrescentar as 5 seguintes abaixo das que já estão na tela, sem voltar ao
-topo, até acabarem as citações. O número carregado MUST ficar no endereço (`/?mostrar=N`) e o botão
-MUST funcionar como link comum sem JavaScript.
+A home MUST mostrar as publicações (citações publicadas e resultados de votação publicados) da mais recente
+para a mais antiga, começando com 5. Um botão "Carregar mais" SHALL acrescentar as 5 seguintes abaixo das que
+já estão na tela, sem voltar ao topo, até acabarem as publicações. O número carregado MUST ficar no endereço
+(`/?mostrar=N`) e o botão MUST funcionar como link comum sem JavaScript.
 
 #### Scenario: Primeira visita
 - **GIVEN** 12 citações publicadas
@@ -198,6 +205,11 @@ MUST funcionar como link comum sem JavaScript.
 #### Scenario: Valor fora do limite
 - **WHEN** alguém abre `/?mostrar=abc` ou `/?mostrar=-3`
 - **THEN** a home mostra as 5 primeiras
+
+#### Scenario: Resultado conta como publicação
+- **GIVEN** 4 citações publicadas e 2 resultados publicados
+- **WHEN** o visitante abre `/`
+- **THEN** aparecem as 5 publicações mais recentes, misturando citações e resultados, e o botão "Carregar mais"
 
 ### Requirement: Endereços antigos da home
 Endereços da home com filtros de busca MUST redirecionar permanentemente para `/busca` com os mesmos
