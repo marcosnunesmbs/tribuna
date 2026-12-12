@@ -23,7 +23,8 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   esquerda (`MenuLateral` em `NavPublica.tsx`; só ícones entre `md` e `lg`), coluna central de 600 px com
   bordas e cabeçalho fixo com a marca no meio, e a partir de `xl` a coluna da direita (`ColunaDireita.tsx`:
   busca e temas em alta dos últimos 30 dias, `temasEmAlta` em `lib/indices.mjs`). No celular: cabeçalho
-  fixo (Sobre, marca, tema) e `dock` embaixo (`#nav-publica-movel`, o `body` reserva `pb-16`).
+  fixo (Sobre, marca, tema) e `dock` embaixo (`#nav-publica-movel`, o `body` reserva `pb-16`), sem rodapé: o aviso
+  de independência e o cadeado do painel (`Cadeado.tsx`) ficam no pé do menu lateral e, no celular, só no fim de `/sobre`.
   `SubirTopo.tsx`: botão de voltar ao topo. Faixas com rolagem lateral (stories, abas de tema do perfil) usam
   `RolagemLateral.tsx`: degradê na borda que tem mais conteúdo e, só com mouse (`pointer-fine:`), uma seta
   pequena; ao abrir, traz para a vista o item com `aria-current`. Em `/admin` a `Moldura` só repassa: a moldura do painel (mesmo

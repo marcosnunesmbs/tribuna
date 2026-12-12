@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { type Parlamentar, alvosPublicados, carregarParlamentares, carregarTemas } from '@/lib/dados';
 import { OG_BASE, urlParlamentar, urlTema } from '@/lib/site';
 import { Avatar } from '../componentes/Avatar';
+import { AVISO, Cadeado } from '../componentes/Cadeado';
 
 const description = 'Como a Tribuna escolhe e confere as falas de deputados e senadores.';
 export const metadata: Metadata = {
@@ -188,6 +189,11 @@ export default async function Sobre() {
         </p>
         <h2 className="font-serif text-xl font-bold">Correções</h2>
         <p>[Defina aqui o e-mail de contato para correções.]</p>
+        {/* No celular o rodapé das páginas não existe: o aviso e a entrada do painel ficam só aqui. */}
+        <footer className="mt-2 flex items-start justify-between gap-4 border-t border-base-300 pt-4 text-sm text-base-content/60 md:hidden">
+          <span>{AVISO}</span>
+          <Cadeado />
+        </footer>
       </div>
     </article>
   );

@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { AVISO, Cadeado } from './Cadeado';
 import { DockPublica, MenuLateral } from './NavPublica';
 import { SeletorTema } from './SeletorTema';
 import { Simbolo } from './Simbolo';
@@ -24,19 +25,6 @@ export const Marca = ({ altura, nome = true, href = '/', rotulo = 'Tribuna, pág
     {nome && 'Tribuna'}
   </Link>
 );
-
-// Entrada discreta do painel: só um cadeado apagado, sem texto, fora dos buscadores.
-const Cadeado = () => (
-  <Link href="/admin/login" prefetch={false} rel="nofollow" aria-label="Painel" title="Painel"
-    className="shrink-0 rounded p-1 opacity-40 transition-opacity hover:opacity-100 focus-visible:opacity-100">
-    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  </Link>
-);
-
-const AVISO = 'Projeto independente, sem vínculo com a Câmara ou o Senado.';
 
 // Moldura das páginas. Site: menu à esquerda no computador, coluna central com cabeçalho fixo e a
 // marca no meio, coluna da direita (`direita`, do servidor) a partir de xl e barra embaixo no celular.
@@ -77,10 +65,6 @@ export function Moldura({ children, direita }: { children: ReactNode; direita: R
             </div>
           </header>
           <main className="flex-1 px-4 py-4">{children}</main>
-          <footer className="flex items-start justify-between gap-4 px-4 pb-6 text-sm text-base-content/60 md:hidden">
-            <span>{AVISO}</span>
-            <Cadeado />
-          </footer>
           <SubirTopo />
         </div>
 
