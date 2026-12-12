@@ -1,0 +1,47 @@
+[
+ {
+  "id": 10150268,
+  "codigoParlamentar": 4639,
+  "identificacaoProcesso": "MPV 1323/2025",
+  "siglaColegiado": "CMMPV 1323/2025",
+  "dataDesignacao": "2026-02-03 15:38:20",
+  "dataDestituicao": "2026-04-08 21:39:41",
+  "nomeParlamentar": "João Exemplo"
+ },
+ {
+  "id": 10163843,
+  "codigoParlamentar": 4639,
+  "identificacaoProcesso": "PLP 59/2021",
+  "siglaColegiado": "CCT",
+  "dataDesignacao": "2026-02-26 12:41:15",
+  "dataDestituicao": null,
+  "nomeParlamentar": "João Exemplo"
+ },
+ {
+  "id": 10163844,
+  "codigoParlamentar": 4639,
+  "identificacaoProcesso": "PL 1884/2023",
+  "siglaColegiado": "CCT",
+  "dataDesignacao": "2026-02-26 12:41:15",
+  "dataDestituicao": null,
+  "nomeParlamentar": "João Exemplo"
+ },
+ {
+  "id": 10180765,
+  "codigoParlamentar": 4639,
+  "identificacaoProcesso": "PL 2949/2024",
+  "siglaColegiado": "CCT",
+  "dataDesignacao": "2026-03-17 12:25:58",
+  "dataDestituicao": null,
+  "nomeParlamentar": "João Exemplo"
+ },
+ {
+  "id": 10224477,
+  "codigoParlamentar": 4639,
+  "identificacaoProcesso": "PDL 417/2025",
+  "siglaColegiado": "CCT",
+  "dataDesignacao": "2026-05-18 15:53:18",
+  "dataDestituicao": "2026-09-02 15:45:00",
+  "nomeParlamentar": "João Exemplo"
+ }
+]

@@ -182,3 +182,28 @@ export function ExploradorEsqueleto() {
     </div>
   );
 }
+
+/** Aba "Mandato" do perfil: seções com título, barras e números (mesmas medidas de `Mandato.tsx`). */
+export function MandatoEsqueleto() {
+  return (
+    <Carregando rotulo="Buscando os dados do mandato…" className="-mx-4 -mt-4 flex flex-col">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex flex-col gap-3 border-b border-base-300 px-4 py-4">
+          <Bloco className="h-5 w-40" />
+          {i === 1 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[0, 1, 2, 3].map((j) => <Bloco key={j} className="h-12 w-full" />)}
+            </div>
+          ) : (
+            <>
+              <Bloco className="h-3.5 w-full" />
+              <Bloco className="h-3 w-2/3" />
+              <Bloco className="h-3.5 w-full" />
+            </>
+          )}
+        </div>
+      ))}
+      <p className="px-4 py-3 text-sm text-base-content/60">Buscando na Casa…</p>
+    </Carregando>
+  );
+}

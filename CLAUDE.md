@@ -258,9 +258,16 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     `Legislation` (`legislacao` em `JsonLd.tsx`) na página do projeto. `ContarAbertura` com `projeto` (alvo
     `pec-26-2026`) e `votacao` (alvo `camara-2119881-412`); compartilhar conta para `citacao`, `votacao`, `projeto` e
     `parlamentar` (`PAGINAS_COMPARTILHAR`); painel com "Projetos mais abertos" (página + votações) e "Votações mais abertas".
-  - Perfil: aba "Votos" (`?aba=votos`, `votosDoParlamentar`), primeira e fixa à esquerda das abas de tema; votos
+  - Perfil: aba "Votos" (`?aba=votos`, `votosDoParlamentar`), fixa à esquerda das abas de tema, depois de "Mandato"; votos
     nas votações principais de projetos acompanhados, com a orientação do partido da época e "votou diferente do
     partido" (só com orientação Sim/Não e voto presente).
+- Aba "Mandato" do perfil (`?aba=mandato`, spec `mandato-parlamentar`), fixa antes de "Votos": dados oficiais do ano
+  (presença, atividade, cota, verba/pessoal, emendas, comissões e cargos, frentes, recursos) + "No Tribuna" (sempre ao
+  vivo). Leitura pura em `lib/mandato.mjs` (testada com `lib/fixtures/`, nomes fictícios): cada seção à parte, o que não
+  casar vai para `falhas` e some da aba, nunca número parcial. Rede, trava por parlamentar e cache em `lib/mandato.ts`
+  (`dadosDoMandato`): busca só ao abrir a aba, cópia de 12 h em `parlamentares.mandato` (JSON) + `mandato_em`
+  (Brasília, calculado no Node), tempo-limite de 8 s; Casa falhou = cópia antiga com a data ou aviso com o link oficial.
+  `Suspense` com `MandatoEsqueleto`. Nunca guardar CPF, nome civil, nascimento, endereço, e-mail, chefe de gabinete.
 - `scripts/extrair.mjs`: funções puras (trecho, temas, sessão, prompt, conferência literal).
   `scripts/conexao.mjs`: conexão dos scripts de terminal (carrega `.env.local`).
 - `data/parlamentares.json` e `data/temas.json`: só carga inicial do `npm run migrar`; o app não lê.
@@ -331,6 +338,11 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
 - Pauta: `/eventos?idOrgao=180` (sessão deliberativa) e `/eventos/{id}/pauta` (`proposicao_` e
   `proposicaoRelacionada_`).
 
+- Perfil no site (`www.camara.leg.br/deputados/{id}?ano=AAAA`, HTML sem JavaScript): única fonte de presença
+  (Plenário em dias, comissões em reuniões, justificadas ou não), totais de atividade, cargos, comissões atuais,
+  3 maiores emendas, cota e verba de gabinete (gasto, não utilizado, por mês), pessoal, salário, imóvel funcional,
+  auxílio-moradia e viagens. A API v2 não tem nada disso; `/deputados/{id}` devolve CPF (nunca guardar).
+
 ## API do Senado (https://legis.senado.leg.br/dadosabertos)
 
 - Senadores em exercício: `/senador/lista/atual.json` (não busca por nome; filtra-se localmente).
@@ -343,6 +355,11 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   (`siglaVotoParlamentar`), `sigla`/`numero`/`ano`, `idProcesso`, `codigoMateria`, `resultadoVotacao` (A/R),
   sem hora. Totais vêm nulos na aberta (conta-se os votos); na secreta os votos dizem "Votou" e valem os totais.
   Ausências e licenças (MIS, NCom, LP, AP, LS...) = ausente; P-NRV, "Presidente (art. 51 RISF)", Votou = outro.
+- Descontinuados (ainda respondem): `/senador/{id}/votacoes`, `autorias`, `relatorias`, `liderancas`. Usar
+  `/votacao?dataInicio=&dataFim=` (todas as nominais, com a sigla de cada senador: LS/LP/AP/MIS = licença ou missão,
+  NCom = não compareceu; `codigoParlamentar=` filtra), `/processo?codigoParlamentarAutor=`, `/processo/relatoria`.
+- Dados administrativos (`adm.senado.gov.br/adm-dadosabertos`): `/api/v1/senadores/{id}/recursos-utilizados?ano=`
+  (CEAPS por categoria, gastos fora da cota, benefícios, pessoal). Sem limite da cota, meses nem salário.
 - `/processo?sigla=&numero=&ano=`: `apelido` ("PEC do ajuste fiscal"), `situacaoAtual`, `autoria`.
   Pauta e sessão em andamento: `/plenario/agenda/dia/AAAAMMDD.json` (`Materias.Materia[]`, `SituacaoSessao`).
 

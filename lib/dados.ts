@@ -1449,3 +1449,19 @@ export const carregarFeed = cache(async () => {
   const [{ citacoes, temas }, resultados] = await Promise.all([carregar(), carregarResultadosPublicados()]);
   return { citacoes, temas, resultados };
 });
+
+// ---------- Aba "Mandato" (lib/mandato.ts) ----------
+
+/** Cópia guardada dos dados do mandato e quando foi buscada (horário de Brasília, "AAAA-MM-DD HH:MM:SS"). */
+export async function lerMandato(casa: Casa, idOficial: number) {
+  const [r] = await consultar<{ mandato: unknown; mandato_em: string | null }>(
+    'SELECT mandato, mandato_em FROM parlamentares WHERE casa = ? AND id_oficial = ?', [casa, idOficial]);
+  if (!r) return null;
+  return { dados: json<Record<string, unknown> | null>(r.mandato, null), em: r.mandato_em };
+}
+
+/** Grava a cópia nova. `em` vem pronto do Node, em horário de Brasília (a conexão do site não fixa fuso). */
+export async function gravarMandato(casa: Casa, idOficial: number, dados: Record<string, unknown>, em: string) {
+  await executar('UPDATE parlamentares SET mandato = ?, mandato_em = ? WHERE casa = ? AND id_oficial = ?',
+    [JSON.stringify(dados), em, casa, idOficial]);
+}

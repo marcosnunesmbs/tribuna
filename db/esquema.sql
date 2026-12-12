@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS parlamentares (
   uf          CHAR(2)      NOT NULL,
   ativo       BOOLEAN      NOT NULL DEFAULT TRUE,
   criado_em   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- Aba "Mandato": dados oficiais do ano buscados na Casa (lib/mandato.ts), cópia de até 12 h. Nunca dados pessoais.
+  mandato     JSON         NULL,
+  mandato_em  DATETIME     NULL,
   UNIQUE KEY casa_id_oficial (casa, id_oficial)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

@@ -1,0 +1,92 @@
+{
+ "CargoParlamentar": {
+  "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/CargoParlamentarv5.xsd",
+  "Parlamentar": {
+   "Codigo": "4639",
+   "Nome": "João Exemplo",
+   "Cargos": {
+    "Cargo": [
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1650",
+       "SiglaComissao": "CMMPV 602/2012",
+       "NomeComissao": "Comissão Mista da Medida Provisória nº 602, de 2012",
+       "SiglaCasaComissao": "CN"
+      },
+      "CodigoCargo": "21",
+      "DescricaoCargo": "RELATOR",
+      "DataInicio": "2013-02-21",
+      "DataFim": "2013-05-08"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1664",
+       "SiglaComissao": "CMO",
+       "NomeComissao": "Comissão Mista de Planos, Orçamentos Públicos e Fiscalização",
+       "SiglaCasaComissao": "CN"
+      },
+      "CodigoCargo": "111",
+      "DescricaoCargo": "3º VICE-PRESIDENTE",
+      "DataInicio": "2019-05-07",
+      "DataFim": "2020-03-31"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1807",
+       "SiglaComissao": "CMMPV 644/2014",
+       "NomeComissao": "Comissão Mista da Medida Provisória nº 644, de 2014",
+       "SiglaCasaComissao": "CN"
+      },
+      "CodigoCargo": "107",
+      "DescricaoCargo": "RELATOR REVISOR",
+      "DataInicio": "2014-06-10"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1976",
+       "SiglaComissao": "CMMPV 695/2015",
+       "NomeComissao": "Comissão Mista da Medida Provisória nº 695, de 2015",
+       "SiglaCasaComissao": "CN"
+      },
+      "CodigoCargo": "21",
+      "DescricaoCargo": "RELATOR",
+      "DataInicio": "2015-12-15"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1957",
+       "SiglaComissao": "CMMPV 689/2015",
+       "NomeComissao": "Comissão Mista da Medida Provisória nº 689, de 2015",
+       "SiglaCasaComissao": "CN"
+      },
+      "CodigoCargo": "2",
+      "DescricaoCargo": "VICE-PRESIDENTE",
+      "DataInicio": "2015-09-16"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "2823",
+       "SiglaComissao": "CMMPV 1323/2025",
+       "NomeComissao": "Comissão Mista da Medida Provisória n° 1323, de 2025",
+       "SiglaCasaComissao": "CN"
+      },
+      "CodigoCargo": "21",
+      "DescricaoCargo": "RELATOR",
+      "DataInicio": "2026-02-03"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "2724",
+       "SiglaComissao": "CMACOP30",
+       "NomeComissao": "Subcomissão Temporária para acompanhamento dos preparativos para realização da COP 30",
+       "SiglaCasaComissao": "SF"
+      },
+      "CodigoCargo": "21",
+      "DescricaoCargo": "RELATOR",
+      "DataInicio": "2025-05-07"
+     }
+    ]
+   }
+  }
+ }
+}

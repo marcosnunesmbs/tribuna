@@ -1,0 +1,140 @@
+{
+ "MembroComissaoParlamentar": {
+  "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/MembroComissaoParlamentarv5.xsd",
+  "Parlamentar": {
+   "Codigo": "4639",
+   "Nome": "João Exemplo",
+   "MembroComissoes": {
+    "Comissao": [
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "2610",
+       "SiglaComissao": "GP-BRICS-SF",
+       "NomeComissao": "Grupo Parlamentar de Relacionamento com o BRICS",
+       "SiglaCasaComissao": "CN"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2023-06-15"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1701",
+       "SiglaComissao": "CAR",
+       "NomeComissao": "Comitê de Avaliação da Receita",
+       "SiglaCasaComissao": "CN"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2025-07-03",
+      "DataFim": "2026-03-31"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1722",
+       "SiglaComissao": "COI",
+       "NomeComissao": "Comitê de Avaliação das Inform. sobre Obras e Serviços com Indícios de Irregularidades Graves",
+       "SiglaCasaComissao": "CN"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2016-05-05",
+      "DataFim": "2017-03-28"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "59",
+       "SiglaComissao": "CI",
+       "NomeComissao": "Comissão de Serviços de Infraestrutura",
+       "SiglaCasaComissao": "SF"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2023-03-07",
+      "DataFim": "2025-02-01"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "59",
+       "SiglaComissao": "CI",
+       "NomeComissao": "Comissão de Serviços de Infraestrutura",
+       "SiglaCasaComissao": "SF"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2025-02-18"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "50",
+       "SiglaComissao": "CMA",
+       "NomeComissao": "Comissão de Meio Ambiente",
+       "SiglaCasaComissao": "SF"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2023-10-25",
+      "DataFim": "2025-02-01"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "50",
+       "SiglaComissao": "CMA",
+       "NomeComissao": "Comissão de Meio Ambiente",
+       "SiglaCasaComissao": "SF"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2025-03-25"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "50",
+       "SiglaComissao": "CMA",
+       "NomeComissao": "Comissão de Meio Ambiente",
+       "SiglaCasaComissao": "SF"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2025-02-18",
+      "DataFim": "2025-03-25"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1363",
+       "SiglaComissao": "CCT",
+       "NomeComissao": "Comissão de Ciência, Tecnologia, Inovação e Informática",
+       "SiglaCasaComissao": "SF"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2023-03-07",
+      "DataFim": "2025-02-01"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1363",
+       "SiglaComissao": "CCT",
+       "NomeComissao": "Comissão de Ciência, Tecnologia, Inovação e Informática",
+       "SiglaCasaComissao": "SF"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2025-02-18"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1306",
+       "SiglaComissao": "CDR",
+       "NomeComissao": "Comissão de Desenvolvimento Regional e Turismo",
+       "SiglaCasaComissao": "SF"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2023-03-07",
+      "DataFim": "2025-02-01"
+     },
+     {
+      "IdentificacaoComissao": {
+       "CodigoComissao": "1306",
+       "SiglaComissao": "CDR",
+       "NomeComissao": "Comissão de Desenvolvimento Regional e Turismo",
+       "SiglaCasaComissao": "SF"
+      },
+      "DescricaoParticipacao": "Titular",
+      "DataInicio": "2025-02-18"
+     }
+    ]
+   }
+  }
+ }
+}

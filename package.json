@@ -10,7 +10,7 @@
     "migrar": "node scripts/migrar-json.mjs",
     "importar": "node scripts/importar.mjs",
     "votacoes": "node scripts/votacoes-terminal.mjs",
-    "test": "node --test scripts/extrair.test.mjs lib/compartilhar.test.mjs lib/estatisticas.test.mjs lib/vistos.test.mjs lib/parametros.test.mjs lib/indices.test.mjs lib/filtro-parlamentares.test.mjs lib/busca.test.mjs scripts/custo.test.mjs scripts/selecao.test.mjs scripts/rastreio-formato.test.mjs scripts/avulsa.test.mjs scripts/votacoes.test.mjs lib/explorador.test.mjs lib/feed.test.mjs scripts/projetos-ia.test.mjs scripts/vincular-projetos.test.mjs"
+    "test": "node --test scripts/extrair.test.mjs lib/compartilhar.test.mjs lib/estatisticas.test.mjs lib/vistos.test.mjs lib/parametros.test.mjs lib/indices.test.mjs lib/filtro-parlamentares.test.mjs lib/busca.test.mjs scripts/custo.test.mjs scripts/selecao.test.mjs scripts/rastreio-formato.test.mjs scripts/avulsa.test.mjs scripts/votacoes.test.mjs lib/explorador.test.mjs lib/feed.test.mjs scripts/projetos-ia.test.mjs scripts/vincular-projetos.test.mjs lib/mandato.test.mjs"
   },
   "dependencies": {
     "@langfuse/otel": "^6.2.0",

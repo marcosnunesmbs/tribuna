@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { permanentRedirect } from 'next/navigation';
+import { Suspense } from 'react';
 import { type VotoDoParlamentar, carregarTemas, nomeCasa, votosDoParlamentar } from '@/lib/dados';
 import { linksDaPagina } from '@/lib/compartilhar.mjs';
 import { OG_BASE, URL_SITE, urlOficialParlamentar, urlParlamentar, urlPartido, urlUf, urlVotacao } from '@/lib/site';
@@ -14,9 +15,11 @@ import { Compartilhar } from '../../../componentes/Compartilhar';
 import { ContarAbertura } from '../../../componentes/ContarAbertura';
 import { Paginacao, paginaPedida } from '../../../componentes/Paginacao';
 import { RolagemLateral } from '../../../componentes/RolagemLateral';
+import { MandatoEsqueleto } from '../../../componentes/Esqueletos';
 import { COR_VOTO } from '../../../componentes/votacoes/BarraPlacar';
 import { nomeProjeto, quando, tituloVotacao } from '../../../projeto/[slug]/carregar';
 import { cargo, carregarParlamentar, temasMaisCitados } from './carregar';
+import { Mandato } from './Mandato';
 
 export const dynamic = 'force-dynamic';
 const POR_PAGINA = 20;
@@ -60,6 +63,7 @@ export default async function PaginaParlamentar({ params, searchParams }: Props)
   const { parlamentar: p, citacoes, url } = await carregarParlamentar(casa, id);
   const tema = texto(sp.tema);
   const votosAberta = texto(sp.aba) === 'votos';
+  const mandatoAberta = texto(sp.aba) === 'mandato';
   // Endereço sem nome ou com nome antigo: manda para o canônico, mantendo filtro e página.
   if (`/parlamentar/${casa}/${decodeURIComponent(id)}` !== url) {
     const resto = new URLSearchParams(Object.entries({ aba: texto(sp.aba), tema, pagina: texto(sp.pagina) }).filter(([, v]) => v) as [string, string][]);
@@ -71,9 +75,10 @@ export default async function PaginaParlamentar({ params, searchParams }: Props)
   const porTema = temasMaisCitados(citacoes);
   const lista = tema ? citacoes.filter((c) => c.temas.includes(tema)) : citacoes;
   const { pagina, paginas } = paginaPedida(texto(sp.pagina), votosAberta ? votos.length : lista.length, POR_PAGINA);
-  const link = (o: { votos?: boolean; tema?: string; pagina?: number }) => {
+  const link = (o: { votos?: boolean; mandato?: boolean; tema?: string; pagina?: number }) => {
     const q = new URLSearchParams();
-    if (o.votos) q.set('aba', 'votos');
+    if (o.mandato) q.set('aba', 'mandato');
+    else if (o.votos) q.set('aba', 'votos');
     else if (o.tema) q.set('tema', o.tema);
     if (o.pagina && o.pagina > 1) q.set('pagina', String(o.pagina));
     return q.size ? `${url}?${q}` : url;
@@ -128,21 +133,31 @@ export default async function PaginaParlamentar({ params, searchParams }: Props)
             {citacoes[0] && <span>última fala em <strong className="text-base-content">{dataCurta(citacoes[0].data)}</strong></span>}
           </p>
         </div>
-        {/* "Votos" fica fixa à esquerda, separada das abas de tema, que rolam de lado. */}
+        {/* "Mandato" e "Votos" ficam fixas à esquerda, separadas das abas de tema, que rolam de lado. */}
         <div className="mt-3 flex border-b border-base-300">
-          <nav aria-label="Votos" className="flex shrink-0 border-r border-base-300 px-2">
+          <nav aria-label="Mandato e votos" className="flex shrink-0 border-r border-base-300 px-2">
+            <Aba href={link({ mandato: true })} ativa={mandatoAberta}>Mandato</Aba>
             <Aba href={link({ votos: true })} ativa={votosAberta}>Votos <span className="font-normal opacity-60">{votos.length}</span></Aba>
           </nav>
           <RolagemLateral como="nav" aria-label="Temas" externa="min-w-0 flex-1" className="flex px-2">
-            <Aba href={link({})} ativa={!votosAberta && !tema}>Todas</Aba>
+            <Aba href={link({})} ativa={!votosAberta && !mandatoAberta && !tema}>Todas</Aba>
             {porTema.map(([slug, n]) => (
-              <Aba key={slug} href={link({ tema: slug })} ativa={!votosAberta && tema === slug}>{nomeTema(slug)} <span className="font-normal opacity-60">{n}</span></Aba>
+              <Aba key={slug} href={link({ tema: slug })} ativa={!votosAberta && !mandatoAberta && tema === slug}>{nomeTema(slug)} <span className="font-normal opacity-60">{n}</span></Aba>
             ))}
           </RolagemLateral>
         </div>
       </header>
 
-      {votosAberta ? (
+      {mandatoAberta ? (
+        // O cabeçalho e as abas ficam na tela; só a aba espera a Casa responder.
+        <Suspense key="mandato" fallback={<MandatoEsqueleto />}>
+          <Mandato casa={p.casa} id={p.id} tribuna={{
+            citacoes: citacoes.length,
+            votos: votos.length,
+            diferentes: votos.filter((v) => v.voto !== 'ausente' && seguiuOrientacao(v.voto, v.orientacao) === false).length,
+          }} />
+        </Suspense>
+      ) : votosAberta ? (
         votos.length === 0 ? (
           <div role="status" className="alert alert-soft">
             Ainda não há votos {p.casa === 'camara' ? 'deste deputado' : 'deste senador'} em projetos acompanhados pelo Tribuna.
@@ -163,7 +178,7 @@ export default async function PaginaParlamentar({ params, searchParams }: Props)
           </div>
         </>
       )}
-      <Paginacao pagina={pagina} paginas={paginas} url={(n) => link({ votos: votosAberta, tema, pagina: n })} />
+      {!mandatoAberta && <Paginacao pagina={pagina} paginas={paginas} url={(n) => link({ votos: votosAberta, tema, pagina: n })} />}
     </div>
   );
 }

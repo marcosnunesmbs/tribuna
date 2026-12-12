@@ -1,0 +1,66 @@
+{
+ "DiscursosParlamentar": {
+  "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/DiscursosParlamentarv5.xsd",
+  "Parlamentar": {
+   "IdentificacaoParlamentar": {
+    "CodigoParlamentar": "4639",
+    "NomeParlamentar": "João Exemplo"
+   },
+   "Pronunciamentos": {
+    "Pronunciamento": [
+     {
+      "CodigoPronunciamento": "524687",
+      "DataPronunciamento": "2026-11-03",
+      "TipoUsoPalavra": {
+       "Codigo": "4819",
+       "Sigla": "DIS",
+       "Descricao": "Discurso",
+       "IndicadorAtivo": "Sim"
+      }
+     },
+     {
+      "CodigoPronunciamento": "524385",
+      "DataPronunciamento": "2026-10-14",
+      "TipoUsoPalavra": {
+       "Codigo": "4819",
+       "Sigla": "DIS",
+       "Descricao": "Discurso",
+       "IndicadorAtivo": "Sim"
+      }
+     },
+     {
+      "CodigoPronunciamento": "521367",
+      "DataPronunciamento": "2026-04-08",
+      "TipoUsoPalavra": {
+       "Codigo": "11341",
+       "Sigla": "CRE",
+       "Descricao": "Como Relator",
+       "IndicadorAtivo": "Sim"
+      }
+     },
+     {
+      "CodigoPronunciamento": "521364",
+      "DataPronunciamento": "2026-04-08",
+      "TipoUsoPalavra": {
+       "Codigo": "11341",
+       "Sigla": "CRE",
+       "Descricao": "Como Relator",
+       "IndicadorAtivo": "Sim"
+      }
+     },
+     {
+      "CodigoPronunciamento": "521276",
+      "DataPronunciamento": "2026-04-08",
+      "TipoUsoPalavra": {
+       "Codigo": "11341",
+       "Sigla": "CRE",
+       "Descricao": "Como Relator",
+       "IndicadorAtivo": "Sim"
+      }
+     }
+    ]
+   },
+   "UrlGlossario": "http://legis.senado.leg.br/dadosabertos/senador/"
+  }
+ }
+}

@@ -1,0 +1,94 @@
+{
+ "dados": [
+  {
+   "idOrgao": 537239,
+   "siglaOrgao": "SEMULHER",
+   "nomeOrgao": "Secretaria da Mulher",
+   "nomePublicacao": "SECRETARIA DA MULHER",
+   "titulo": "Titular",
+   "codTitulo": "101",
+   "dataInicio": "2023-05-04T00:00",
+   "dataFim": null
+  },
+  {
+   "idOrgao": 539449,
+   "siglaOrgao": "CONMP",
+   "nomeOrgao": "Coordenadoria-Geral do Observatório Nacional da Mulher na Política",
+   "nomePublicacao": null,
+   "titulo": "Titular",
+   "codTitulo": "101",
+   "dataInicio": "2023-05-10T00:00",
+   "dataFim": "2025-05-21T00:00"
+  },
+  {
+   "idOrgao": 539635,
+   "siglaOrgao": "CEDESNAT",
+   "nomeOrgao": "Comissão Especial destinada a estudar e analisar formas de prevenção e auxílio a desastres e calamidades naturais que vêm assolando o Território Nacional",
+   "nomePublicacao": "Comissão Especial sobre Prevenção e Auxílio a Desastres e Calamidades Naturais",
+   "titulo": "Titular",
+   "codTitulo": "101",
+   "dataInicio": "2024-02-07T00:00",
+   "dataFim": null
+  },
+  {
+   "idOrgao": 539788,
+   "siglaOrgao": "CEXTUNEL",
+   "nomeOrgao": "Comissão Externa destinada a acompanhar e monitorar as obras do túnel submerso Santos-Guarujá, projeto de infraestrutura e mobilidade lançado pelo Governo Federal, que visa promover a ligação seca dos Municípios de Santos e Guarujá, no litoral do Estado de São Paulo, por meio de passagem submersa sob o canal do Porto de Santos.",
+   "nomePublicacao": "Comissão Externa para Monitorar Obras do Túnel Santos-Guarujá",
+   "titulo": "Titular",
+   "codTitulo": "101",
+   "dataInicio": "2025-05-07T00:00",
+   "dataFim": null
+  },
+  {
+   "idOrgao": 539449,
+   "siglaOrgao": "CONMP",
+   "nomeOrgao": "Coordenadoria-Geral do Observatório Nacional da Mulher na Política",
+   "nomePublicacao": null,
+   "titulo": "2º Coordenador Adjunto",
+   "codTitulo": "29",
+   "dataInicio": "2025-05-21T00:00",
+   "dataFim": null
+  },
+  {
+   "idOrgao": 2003,
+   "siglaOrgao": "CCJC",
+   "nomeOrgao": "Comissão de Constituição e Justiça e de Cidadania",
+   "nomePublicacao": "Comissão de Constituição e Justiça e de Cidadania",
+   "titulo": "Suplente",
+   "codTitulo": "102",
+   "dataInicio": "2026-02-09T00:00",
+   "dataFim": null
+  },
+  {
+   "idOrgao": 6174,
+   "siglaOrgao": "CMADS",
+   "nomeOrgao": "Comissão de Meio Ambiente e Desenvolvimento Sustentável",
+   "nomePublicacao": "Comissão de Meio Ambiente e Desenvolvimento Sustentável",
+   "titulo": "Titular",
+   "codTitulo": "101",
+   "dataInicio": "2026-03-03T00:00",
+   "dataFim": null
+  },
+  {
+   "idOrgao": 2009,
+   "siglaOrgao": "CE",
+   "nomeOrgao": "Comissão de Educação",
+   "nomePublicacao": "Comissão de Educação",
+   "titulo": "Titular",
+   "codTitulo": "101",
+   "dataInicio": "2026-03-10T00:00",
+   "dataFim": null
+  },
+  {
+   "idOrgao": 539868,
+   "siglaOrgao": "GTPROELE",
+   "nomeOrgao": "Grupo de Trabalho destinado a discutir a regulamentação da Propaganda Eleitoral em Plataformas Digitais",
+   "nomePublicacao": null,
+   "titulo": "Titular",
+   "codTitulo": "101",
+   "dataInicio": "2026-11-11T00:00",
+   "dataFim": null
+  }
+ ]
+}

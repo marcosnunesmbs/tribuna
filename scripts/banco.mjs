@@ -136,6 +136,14 @@ const ALTERACOES = [
       'UPDATE projetos SET visto_em = UTC_TIMESTAMP()',
     ],
   },
+  {
+    nome: 'parlamentares.mandato',
+    aplicada: (db) => existeColuna(db, 'parlamentares', 'mandato'),
+    sql: [
+      'ALTER TABLE parlamentares ADD COLUMN mandato JSON NULL AFTER criado_em',
+      'ALTER TABLE parlamentares ADD COLUMN mandato_em DATETIME NULL AFTER mandato',
+    ],
+  },
 ];
 
 async function existeColuna(db, tabela, coluna) {

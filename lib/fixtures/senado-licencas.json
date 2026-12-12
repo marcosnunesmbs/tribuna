@@ -1,0 +1,85 @@
+{
+ "LicencaParlamentar": {
+  "noNamespaceSchemaLocation": "https://legis.senado.leg.br/dadosabertos/dados/LicencaParlamentarv6.xsd",
+  "Parlamentar": {
+   "Codigo": "4639",
+   "Nome": "João Exemplo",
+   "Licencas": {
+    "Licenca": [
+     {
+      "Codigo": "24599",
+      "DataInicio": "2025-08-25",
+      "DataInicioPrevista": "2025-08-25",
+      "DataFim": "2025-08-27",
+      "DataFimPrevista": "2025-08-27",
+      "SiglaTipoAfastamento": "LICENCA_SAUDE_ATE_120D",
+      "DescricaoTipoAfastamento": "Licença Saúde (até a 120 dias)"
+     },
+     {
+      "Codigo": "24376",
+      "DataInicio": "2025-08-11",
+      "DataInicioPrevista": "2025-08-11",
+      "DataFim": "2025-08-15",
+      "DataFimPrevista": "2025-08-15",
+      "SiglaTipoAfastamento": "LICENCA_SAUDE_ATE_120D",
+      "DescricaoTipoAfastamento": "Licença Saúde (até a 120 dias)"
+     },
+     {
+      "Codigo": "24299",
+      "DataInicio": "2025-08-04",
+      "DataInicioPrevista": "2025-08-04",
+      "DataFim": "2025-08-08",
+      "DataFimPrevista": "2025-08-08",
+      "SiglaTipoAfastamento": "LICENCA_SAUDE_ATE_120D",
+      "DescricaoTipoAfastamento": "Licença Saúde (até a 120 dias)"
+     },
+     {
+      "Codigo": "23879",
+      "DataInicio": "2025-05-13",
+      "DataInicioPrevista": "2025-05-13",
+      "DataFim": "2025-05-14",
+      "DataFimPrevista": "2025-05-14",
+      "SiglaTipoAfastamento": "LICENCA_ATIVIDADE_PARLAMENTAR",
+      "DescricaoTipoAfastamento": "Missão política ou cultural de interesse parlamentar"
+     },
+     {
+      "Codigo": "19677",
+      "DataInicio": "2024-03-26",
+      "DataInicioPrevista": "2024-03-26",
+      "DataFim": "2024-03-26",
+      "DataFimPrevista": "2024-03-26",
+      "SiglaTipoAfastamento": "LICENCA_ATIVIDADE_PARLAMENTAR",
+      "DescricaoTipoAfastamento": "Missão política ou cultural de interesse parlamentar"
+     },
+     {
+      "Codigo": "19130",
+      "DataInicio": "2024-02-29",
+      "DataInicioPrevista": "2024-02-29",
+      "DataFim": "2024-02-29",
+      "DataFimPrevista": "2024-02-29",
+      "SiglaTipoAfastamento": "LICENCA_ATIVIDADE_PARLAMENTAR",
+      "DescricaoTipoAfastamento": "Missão política ou cultural de interesse parlamentar"
+     },
+     {
+      "Codigo": "18804",
+      "DataInicio": "2024-02-06",
+      "DataInicioPrevista": "2024-02-06",
+      "DataFim": "2024-02-08",
+      "DataFimPrevista": "2024-02-08",
+      "SiglaTipoAfastamento": "LICENCA_ATIVIDADE_PARLAMENTAR",
+      "DescricaoTipoAfastamento": "Missão política ou cultural de interesse parlamentar"
+     },
+     {
+      "Codigo": "13104",
+      "DataInicio": "2023-10-03",
+      "DataInicioPrevista": "2023-10-03",
+      "DataFim": "2023-10-03",
+      "DataFimPrevista": "2023-10-03",
+      "SiglaTipoAfastamento": "LICENCA_ATIVIDADE_PARLAMENTAR",
+      "DescricaoTipoAfastamento": "Missão política ou cultural de interesse parlamentar"
+     }
+    ]
+   }
+  }
+ }
+}

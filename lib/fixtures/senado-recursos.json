@@ -1,0 +1,103 @@
+{
+ "statusCode": 200,
+ "msg": "Informações agrupadas dos recursos utilizados para o ano 2026",
+ "data": [
+  {
+   "parlamentar": {
+    "nome": "João Exemplo",
+    "partido": "PEX",
+    "estado": "PA"
+   },
+   "ano": 2026,
+   "cotas": {
+    "despesas": [
+     {
+      "recurso": "Aluguel de imóveis para escritório político",
+      "valor": 0
+     },
+     {
+      "recurso": "Aquisição de material de consumo",
+      "valor": 0
+     },
+     {
+      "recurso": "Locomoção, hospedagem, alimentação e combustíveis",
+      "valor": 49075.15
+     },
+     {
+      "recurso": "Contratação de serviços de apoio ao parlamentar",
+      "valor": 147300.46
+     },
+     {
+      "recurso": "Divulgação da atividade parlamentar",
+      "valor": 245000
+     },
+     {
+      "recurso": "Passagens aéreas, aquáticas e terrestres nacionais",
+      "valor": 129087.14
+     },
+     {
+      "recurso": "Serviços de Segurança Privada",
+      "valor": 0
+     }
+    ],
+    "totalValor": 570462.75
+   },
+   "gastosNaoInclusos": {
+    "despesas": [
+     {
+      "recurso": "Viagens Oficiais - Diárias",
+      "valor": 0
+     },
+     {
+      "recurso": "Viagens Oficiais - Ressarcimento de Passagens",
+      "valor": 0
+     },
+     {
+      "recurso": "Consumo de Material - Outros materiais",
+      "valor": 5386.52
+     },
+     {
+      "recurso": "Correios",
+      "valor": 24802.51
+     },
+     {
+      "recurso": "Cotas para Impulsionamento em Mídias Sociais",
+      "valor": 0
+     },
+     {
+      "recurso": "Aquisição de passagens aéreas (ATC 2/2023)",
+      "valor": 266197.94
+     }
+    ],
+    "totalValor": 296386.97
+   },
+   "beneficios": [
+    {
+     "beneficio": "Auxílio-Moradia",
+     "utilizacao": "Não utilizou"
+    },
+    {
+     "beneficio": "Imóvel Funcional",
+     "utilizacao": "Não utilizou"
+    }
+   ],
+   "pessoal": [
+    {
+     "local": "Gabinete",
+     "quantidade": 70,
+     "vinculos": [
+      {
+       "vinculo": "Comissionado",
+       "quantidade": 68
+      },
+      {
+       "vinculo": "Efetivo",
+       "quantidade": 2
+      }
+     ],
+     "quantidadeTotalEscritorio": 70
+    }
+   ]
+  }
+ ]
+}

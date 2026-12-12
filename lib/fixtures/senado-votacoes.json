@@ -1,0 +1,146 @@
+[
+ {
+  "codigoSessaoVotacao": 7047,
+  "dataSessao": "2026-02-24",
+  "identificacao": "PEC 22/2025",
+  "votacaoSecreta": "N",
+  "votos": [
+   {
+    "codigoParlamentar": 6358,
+    "nomeParlamentar": "Ana Exemplo",
+    "siglaVotoParlamentar": "AP"
+   },
+   {
+    "codigoParlamentar": 4639,
+    "nomeParlamentar": "João Exemplo",
+    "siglaVotoParlamentar": "Sim"
+   }
+  ]
+ },
+ {
+  "codigoSessaoVotacao": 7048,
+  "dataSessao": "2026-02-24",
+  "identificacao": "PEC 22/2025",
+  "votacaoSecreta": "N",
+  "votos": [
+   {
+    "codigoParlamentar": 6358,
+    "nomeParlamentar": "Ana Exemplo",
+    "siglaVotoParlamentar": "AP"
+   },
+   {
+    "codigoParlamentar": 4639,
+    "nomeParlamentar": "João Exemplo",
+    "siglaVotoParlamentar": "Sim"
+   }
+  ]
+ },
+ {
+  "codigoSessaoVotacao": 7049,
+  "dataSessao": "2026-02-25",
+  "identificacao": "PLP 14/2026",
+  "votacaoSecreta": "N",
+  "votos": [
+   {
+    "codigoParlamentar": 6358,
+    "nomeParlamentar": "Ana Exemplo",
+    "siglaVotoParlamentar": "Sim"
+   },
+   {
+    "codigoParlamentar": 4639,
+    "nomeParlamentar": "João Exemplo",
+    "siglaVotoParlamentar": "Sim"
+   }
+  ]
+ },
+ {
+  "codigoSessaoVotacao": 7050,
+  "dataSessao": "2026-03-24",
+  "identificacao": "PL 896/2023",
+  "votacaoSecreta": "N",
+  "votos": [
+   {
+    "codigoParlamentar": 6358,
+    "nomeParlamentar": "Ana Exemplo",
+    "siglaVotoParlamentar": "Sim"
+   },
+   {
+    "codigoParlamentar": 4639,
+    "nomeParlamentar": "João Exemplo",
+    "siglaVotoParlamentar": "Sim"
+   }
+  ]
+ },
+ {
+  "codigoSessaoVotacao": 7051,
+  "dataSessao": "2026-03-24",
+  "identificacao": "PLP 77/2026",
+  "votacaoSecreta": "N",
+  "votos": [
+   {
+    "codigoParlamentar": 6358,
+    "nomeParlamentar": "Ana Exemplo",
+    "siglaVotoParlamentar": "Sim"
+   },
+   {
+    "codigoParlamentar": 4639,
+    "nomeParlamentar": "João Exemplo",
+    "siglaVotoParlamentar": "Sim"
+   }
+  ]
+ },
+ {
+  "codigoSessaoVotacao": 7052,
+  "dataSessao": "2026-03-25",
+  "identificacao": "PLP 6/2024",
+  "votacaoSecreta": "N",
+  "votos": [
+   {
+    "codigoParlamentar": 6358,
+    "nomeParlamentar": "Ana Exemplo",
+    "siglaVotoParlamentar": "Sim"
+   },
+   {
+    "codigoParlamentar": 4639,
+    "nomeParlamentar": "João Exemplo",
+    "siglaVotoParlamentar": "P-NRV"
+   }
+  ]
+ },
+ {
+  "codigoSessaoVotacao": 7053,
+  "dataSessao": "2026-04-08",
+  "identificacao": "MSF 46/2025",
+  "votacaoSecreta": "S",
+  "votos": [
+   {
+    "codigoParlamentar": 6358,
+    "nomeParlamentar": "Ana Exemplo",
+    "siglaVotoParlamentar": "P-NRV"
+   },
+   {
+    "codigoParlamentar": 4639,
+    "nomeParlamentar": "João Exemplo",
+    "siglaVotoParlamentar": "Votou"
+   }
+  ]
+ },
+ {
+  "codigoSessaoVotacao": 7054,
+  "dataSessao": "2026-04-08",
+  "identificacao": "MSF 47/2025",
+  "votacaoSecreta": "S",
+  "votos": [
+   {
+    "codigoParlamentar": 6358,
+    "nomeParlamentar": "Ana Exemplo",
+    "siglaVotoParlamentar": "Votou"
+   },
+   {
+    "codigoParlamentar": 4639,
+    "nomeParlamentar": "João Exemplo",
+    "siglaVotoParlamentar": "Votou"
+   }
+  ]
+ }
+]

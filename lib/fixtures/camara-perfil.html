@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<!-- Recorte da página do perfil de um deputado (camara.leg.br/deputados/{id}?ano=2026, 11/12/2026), nome trocado. -->
+<html><body><div>
+ class="container">
+                <div class="l-grid l-grid--lg-8-4 ">
+                        <div class="l-grid__item l-grid__item--coluna-esquerda">
+                            <div class="container--flex-deputado">
+                                <section class="atividades-deputado">
+                                        <h2  class="titulo-secao   ">
+                                            <span class="titulo-secao__texto">Atividades na Câmara</span>
+                                        </h2>
+                                        <p id="desclinhatempo" class="linha-tempo__descricao">Selecione um ano abaixo</p>
+                                        <div class="linha-tempo__container js-timeline">
+                                            <ol class="linha-tempo" aria-labelledby="desclinhatempo">
+                                                    <li class="linha-tempo__item js-timeline__item "data-index="0">
+                                                        <a data-date="01/01/2019" data-ano="2019" role="menuitem" href="https://www.camara.leg.br/deputados/999001?ano=2019"
+                                                           class="linha-tempo__marco" tabindex="0">2019</a>
+                                                    </li>
+                                                    <li class="linha-tempo__item js-timeline__item "data-index="1">
+                                                        <a data-date="01/01/2020" data-ano="2020" role="menuitem" href="https://www.camara.leg.br/deputados/999001?ano=2020"
+                                                           class="linha-tempo__marco" tabindex="0">2020</a>
+                                                    </li>
+                                                    <li class="linha-tempo__item js-timeline__item "data-index="2">
+                                                        <a data-date="01/01/2021" data-ano="2021" role="menuitem" href="https://www.camara.leg.br/deputados/999001?ano=2021"
+                                                           class="linha-tempo__marco" tabindex="0">2021</a>
+                                                    </li>
+                                                    <li class="linha-tempo__item js-timeline__item "data-index="3">
+                                                        <a data-date="01/01/2022" data-ano="2022" role="menuitem" href="https://www.camara.leg.br/deputados/999001?ano=2022"
+                                                           class="linha-tempo__marco" tabindex="0">2022</a>
+                                                    </li>
+                                                    <li class="linha-tempo__item js-timeline__item "data-index="4">
+                                                        <a data-date="01/01/2023" data-ano="2023" role="menuitem" href="https://www.camara.leg.br/deputados/999001?ano=2023"
+                                                           class="linha-tempo__marco" tabindex="0">2023</a>
+                                                    </li>
+                                                    <li class="linha-tempo__item js-timeline__item "data-index="5">
+                                                        <a data-date="01/01/2024" data-ano="2024" role="menuitem" href="https://www.camara.leg.br/deputados/999001?ano=2024"
+                                                           class="linha-tempo__marco" tabindex="0">2024</a>
+                                                    </li>
+                                                    <li class="linha-tempo__item js-timeline__item "data-index="6">
+                                                        <a data-date="01/01/2025" data-ano="2025" role="menuitem" href="https://www.camara.leg.br/deputados/999001?ano=2025"
+                                                           class="linha-tempo__marco" tabindex="0">2025</a>
+                                                    </li>
+                                                    <li class="linha-tempo__item linha-tempo__item--selecionado js-timeline__item" data-index="7" data-ano="2026">
+                                                        <span class="linha-tempo__marco" data-ano="2026">2026</span>
+                                                    </li>
+                                            </ol>
+                                        </div>
+                                        <div class="linha-tempo__observacao"><i class="fas fa-info-circle"></i> Informações disponíveis desde 2003</div>
+                                </section>                                <section class="atuacao-deputado js-atuacao-conteiner" id="atuacao-section">
+                                  <h2 class="titulo-interno titulo-interno__atuacao">Atuação no Plenário e Comissões <span
+                                      class="titulo-interno__ano">2026</span></h2>
+                                  <div class="l-cards-atuacao">
+                                    <div class="l-cards-atuacao__item">
+                                      <div class="card card--atuacao">
+                                        <div class="card-header">
+                                          <h3 class="card-header__title">Propostas legislativas</h3>
+                                        </div>
+                                        <div class="card-body">
+                                          <ul class="atuacao">
+                                            <li class="atuacao__item">
+                                              <span class="atuacao__tipo">de sua autoria</span>
+                                              <a class="atuacao__quantidade" href="https://www.camara.leg.br/busca-portal?contextoBusca&#x3D;BuscaProposicoes&amp;pagina&#x3D;1&amp;order&#x3D;data&amp;abaEspecifica&#x3D;true&amp;q&#x3D;autores.ideCadastro: 999001 AND dataApresentacao:[2026-01-01 TO 2026-12-31]">138</a>
+                                            </li>
+                                            <li class="atuacao__item">
+                                              <span class="atuacao__tipo">relatadas</span>
+                                              <a class="atuacao__quantidade" href="https://www.camara.leg.br/busca-portal?contextoBusca&#x3D;BuscaProposicoes&amp;pagina&#x3D;1&amp;order&#x3D;data&amp;abaEspecifica&#x3D;true&amp;q&#x3D;relatores.ideCadastro: 999001 AND relatores.dataInicioRelator:[2026-01-01 TO 2026-12-31]">19</a>
+                                            </li>
+                                          </ul>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div class="l-cards-atuacao__item">
+                                      <div class="card card--atuacao">
+                                        <div class="card-header">
+                                          <h3 class="card-header__title">
+                                            Votações nominais
+                                            <span class=""> <a role="button" title="Sobre Votações nominais"
+                                                data-content="Na votação nominal, o voto de cada deputado é identificado por sistema eletrônico. A maioria das votações na Câmara não é nominal, é simbólica: os deputados contrários à proposta devem levantar a mão. Por isso, só é possível identificar o voto de cada deputado em votações nominais."
+                                                data-toggle="popover" href="#" class="icone-ajuda js-tooltip-card-ajuda">?</a></span>
+                                          </h3>
+                                        </div>
+                                        <div class="card-body">
+                                          <div class="atuacao atuacao--unico">
+                                            <div class="atuacao__item">
+                                              <span class="atuacao__tipo">em Plenário</span>
+                                              <a class="atuacao__quantidade" href="https://www.camara.leg.br/deputados/999001/votacoes-nominais-plenario/2026">153</a>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div class="l-cards-atuacao__item">
+                                      <div class="card card--atuacao card--lg-borda-estreita">
+                                        <div class="card-header">
+                                          <h3 class="card-header__title">Discursos</h3>
+                                        </div>
+                                        <div class="card-body">
+                                          <div class="atuacao atuacao--unico">
+                                            <div class="atuacao__item">
+                                              <span class="atuacao__tipo">em Plenário</span>
+                                              <a class="atuacao__quantidade" href="https://www.camara.leg.br/internet/SitaqWeb/ResultadoPesquisaDiscursos.asp?txOrador&#x3D;Maria Exemplo&amp;txPartido&#x3D;&amp;txUF&#x3D;&amp;dtInicio&#x3D;01/01/2026&amp;dtFim&#x3D;31/12/2026&amp;txSessao&#x3D;&amp;listaTipoFala&#x3D;&amp;listaFaseSessao&#x3D;&amp;listaTipoInterv&#x3D;&amp;txAparteante&#x3D;&amp;txTexto&#x3D;&amp;txSumario&#x3D;&amp;txIndexacao&#x3D;&amp;CampoOrdenacao&#x3D;dtSessao&amp;TipoOrdenacao&#x3D;DESC&amp;PageSize&#x3D;50&amp;BasePesq&#x3D;plenario&amp;btnPesqAvan&#x3D;Pesquisar">11</a>
+                                              <ul class="atuacao__links-adicionais">
+                                                <li class="atuacao__links-adicionais-item">
+                                                  <a href="https://www.camara.leg.br/deputados/999001/videos/2026">
+                                                    <i class="fas fa-video icone"></i> Vídeo
+                                                  </a>
+                                                </li>
+                                                <li class="atuacao__links-adicionais-item">
+                                                  <a
+                                                    href="https://imagem.camara.leg.br/internet/audio/lista.asp?numLegislatura=57&txtDt1=01/01/2026&txtDt2=31/12/2026&txtOrador=Maria Exemplo">
+                                                    <i class="fas fa-volume-up icone"></i> Áudio
+                                                  </a>
+                                                </li>
+                                              </ul>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div class="presencas">
+                                    <h3 class="presencas__title sr-only" id="sessao-atuacao-presenca">Presença</h3>
+                                    <div class="presencas__content">
+                                      <section class="presencas__section" aria-hidden="true">
+                                        <div class="presencas__section-content">
+                                          <div class="presencas__subsection u-no-left-border">
+                                            <div class="presencas__subsection-content">
+                                              <div class="presencas__data u-left-aligned">Presenças</div>
+                                              <div class="presencas__data u-left-aligned">Ausências&nbsp;justificadas</div>
+                                              <div class="presencas__data u-left-aligned">Ausências&nbsp;não&nbsp;justificadas</div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </section>
+                                      <section class="presencas__section">
+                                        <h4 class="presencas__section-heading">
+                                          <a href="https://www.camara.leg.br/deputados/999001/presenca-plenario/2026"><span>Presença </span>em Plenário</a>
+                                          <a role="button" title="" data-content="Presenças marcadas em sessões presenciais ou remotas"
+                                            data-toggle="popover" href="#" class="icone-ajuda" tabindex="0"
+                                            data-original-title="Presença em Plenário"><span class="sr-only">Sobre Presença em Plenário</span>?</a>
+                                        </h4>
+                                        <div class="presencas__section-content">
+                                          <div class="presencas__subsection">
+                                            <ul class="presencas__subsection-content">
+                                              <li class="presencas__data presencas__mobile-outras">
+                                                <span class="presencas__label">Presenças<span class="d-none d-inline-lg"> na Câmara</span></span><span
+                                                  class="presencas__qtd">
+                                                  92 dias
+                                                </span>
+                                              </li>
+                                              <li class="presencas__data presencas__mobile-outras">
+                                                <span class="presencas__label">Ausências justificadas</span><span class="presencas__qtd">
+                                                  0 dias
+                                                </span>
+                                              </li>
+                                              <li class="presencas__data presencas__mobile-outras">
+                                                <span class="presencas__label">Ausências não justificadas</span><span class="presencas__qtd">
+                                                  0 dias
+                                                </span>
+                                              </li>
+                                            </ul>
+                                          </div>
+                                        </div>
+                                      </section>
+                                      <section class="presencas__section">
+                                        <h4 class="presencas__section-heading">
+                                          <a href="https://www.camara.leg.br/deputados/999001/presenca-comissoes/2026"><span>Presença </span>em Comissões</a>
+                                          <a role="button" title="" data-content="Presenças marcadas em sessões presenciais ou remotas"
+                                            data-toggle="popover" href="#" class="icone-ajuda" tabindex="0"
+                                            data-original-title="Presença em comissões"><span class="sr-only">Sobre Presença em comissões</span>?</a>
+                                        </h4>
+                                        <div class="presencas__section-content">
+                                          <div class="presencas__subsection">
+                                            <ul class="presencas__subsection-content">
+                                              <li class="presencas__data presencas__mobile-outras">
+                                                <span class="presencas__label">Presenças<span class="d-none d-inline-lg"> na Câmara</span></span><span
+                                                  class="presencas__qtd">
+                                                  102 reuniões
+                                                </span>
+                                              </li>
+                                              <li class="presencas__data presencas__mobile-outras">
+                                                <span class="presencas__label">Ausências justificadas</span><span class="presencas__qtd">
+                                                  2 reuniões
+                                                </span>
+                                              </li>
+                                              <li class="presencas__data presencas__mobile-outras">
+                                                <span class="presencas__label">Ausências não justificadas</span><span class="presencas__qtd">
+                                                  20 reuniões
+                                                </span>
+                                              </li>
+                                            </ul>
+                                          </div>
+                                        </div>
+                                      </section>
+                                    </div>
+                                  </div>
+                                  <div class="titular-comissoes">
+                                    <ul class="titular-comissoes__lista">
+                                        <h3 class="titular-comissoes__title">
+                                          É integrante das seguintes comissões:
+                                        </h3>
+                                          <h3 class="titular-comissoes__title">Titular</h3>
+                                                  <li class="titular-comissoes__item">
+                                                      <span class="titular-comissoes__nome">Comissão Especial sobre Prevenção e Auxílio a Desastres e Calamidades Naturais</span>
+                                                  </li>
+                                                  <li class="titular-comissoes__item">
+                                                      <span class="titular-comissoes__nome">Comissão Externa para Monitorar Obras do Túnel Santos-Guarujá</span>
+                                                  </li>
+                                                  <li class="titular-comissoes__item">
+                                                      <span class="titular-comissoes__nome">Comissão de Educação</span>
+                                                  </li>
+                                                  <li class="titular-comissoes__item">
+                                                      <span class="titular-comissoes__nome">Comissão de Meio Ambiente e Desenvolvimento Sustentável</span>
+                                                  </li>
+                                          <br />
+                                          <h3 class="suplente-comissoes__title">Suplente</h3>
+                                                  <li class="suplente-comissoes__item">
+                                                      <span class="suplente-comissoes__nome">Comissão de Constituição e Justiça e de Cidadania</span>
+                                                  </li>
+                                        <br />
+                                      <section class="collapse" id="mais-titular-comissao">
+                                        <h3 class="suplente-comissoes__title">Foi integrante das seguintes comissões:</h3>
+                                          <h3 class="titular-comissoes__title">Titular</h3>
+                                                  <li class="titular-comissoes__item">
+                                                      <span class="titular-comissoes__nome">Grupo de Trabalho sobre Comercialização de Suplementos Alimentares</span>
+                                                  </li>
+                                                  <li class="titular-comissoes__item">
+                                                      <span class="titular-comissoes__nome">Grupo de Trabalho sobre Crimes Praticados em Razão de Misoginia</span>
+                                                  </li>
+                                                  <li class="titular-comissoes__item">
+                                                      <span class="titular-comissoes__nome">Comissão Especial sobre o Plano Nacional de Educação 2024-2034 (PL 2614/24)</span>
+                                                  </li>
+                                                  <li class="titular-comissoes__item">
+                                                      <span class="titular-comissoes__nome">Comissão Especial sobre Alteração da Legislação do Imposto de Renda (PL 1087/25)</span>
+                                                  </li>
+                                          <br />
+                                          <h3 class="suplente-comissoes__title">Suplente</h3>
+                                                  <li class="suplente-comissoes__item">
+                                                      <span class="suplente-comissoes__nome">Comissão de Ciência, Tecnologia e Inovação</span>
+                                                  </li>
+                                                  <li class="suplente-comissoes__item">
+                                                      <span class="suplente-comissoes__nome">Comissão de Defesa dos Direitos da Mulher</span>
+                                                  </li>
+                                                  <li class="suplente-comissoes__item">
+                                                      <span class="suplente-comissoes__nome">Comissão de Meio Ambiente e Desenvolvimento Sustentável</span>
+                                                  </li>
+                                          <br />
+                                      </section>
+                                    </ul>
+                                          <a href="#mais-titular-comissao" data-toggle="collapse" role="button" aria-expanded="false"
+                                             aria-controls="mais-titular-comissao" class="exibir-todo-conteudo collapsed">ver todos</a>
+                                  </div>
+                                            <div class="atualizacao-secao"><i class="fas fa-info-circle"></i> Informações atualizadas em 11/12/2026 07:20</div>
+                                </section>                                    <section class="cargos-deputado js-cargos-conteiner" id="cargos-section">
+                                        <h2 class="titulo-interno titulo-interno__cargos">Cargos <span class="titulo-interno__ano">2026</span></h2>
+                                            <div id="cargos-deputado__agrupador">
+                                                <ul class="cargos-deputado-container" aria-labelledby="titulo-cargos-deputado-todos">
+                                                    <li class="false">
+                                                        <div class="cargos-deputado">
+                                                            <div class="cargos-deputado__cargo">2º COORDENADOR ADJUNTO</div>
+                                                            <div id="titulo-cargos-mesa" class="titulo-cargos-deputado-todos">
+                                                                    Observatório Nacional da Mulher Na Política
+                                                            </div>
+                                                            <span class="cargos-deputado__periodo">Desde 21/05/2025</span>
+                                                        </div>
+                                                    </li>
+                                                </ul>
+                                                    <ul class="cargos-deputado-container" aria-labelledby="titulo-cargos-deputado-todos">
+                                                        <li class="false">
+                                                            <div class="cargos-deputado">
+                                                                <div class="cargos-deputado__cargo">PRESIDENTE</div>
+                                                                <div id="titulo-cargos-mesa" class="titulo-cargos-deputado-todos">
+                                                                    Comissão de Pl 2614/24 - Plano Nacional de Educação Decênio 2024-2034</div>
+                                                                <span class="cargos-deputado__periodo">De 29/04/2025 a
+                                                                    28/05/2026</span>
+                                                            </div>
+                                                        </li>
+                                                    </ul>
+                                                    <ul class="cargos-deputado-container" aria-labelledby="titulo-cargos-deputado-todos">
+                                                        <li class="false">
+                                                            <div class="cargos-deputado">
+                                                                <div class="cargos-deputado__cargo">COORDENADOR</div>
+                                                                <div id="titulo-cargos-mesa" class="titulo-cargos-deputado-todos">
+                                                                    Comissão de Gt - Crimes Praticados em Razão de Misoginia</div>
+                                                                <span class="cargos-deputado__periodo">De 04/05/2026 a
+                                                                    07/07/2026</span>
+                                                            </div>
+                                                        </li>
+                                                    </ul>
+                                                    <ul class="cargos-deputado-container" aria-labelledby="titulo-cargos-deputado-todos">
+                                                        <li class="false">
+                                                            <div class="cargos-deputado__cargo">1º VICE-LÍDER</div>
+                                                            <div id="titulo-cargos-mesa" class="titulo-cargos-deputado-todos">
+                                                                Partido Socialista Brasileiro</div>
+                                                            <span class="cargos-deputado__periodo">De 16/09/2025 a
+                                                                16/09/2025</span>
+                                                        </li>
+                                                    </ul>
+                                                    <ul class="cargos-deputado-container" aria-labelledby="titulo-cargos-deputado-todos">
+                                                        <li class="false">
+                                                            <div class="cargos-deputado__cargo">VICE-LÍDER</div>
+                                                            <div id="titulo-cargos-mesa" class="titulo-cargos-deputado-todos">
+                                                                Partido Socialista Brasileiro</div>
+                                                            <span class="cargos-deputado__periodo">De 03/03/2026 a
+                                                                03/03/2026</span>
+                                                        </li>
+                                                    </ul>
+                                                    <ul class="cargos-deputado-container" aria-labelledby="titulo-cargos-deputado-todos">
+                                                        <li class="false">
+                                                            <div class="cargos-deputado__cargo">VICE-LÍDER</div>
+                                                            <div id="titulo-cargos-mesa" class="titulo-cargos-deputado-todos">
+                                                                Partido Socialista Brasileiro</div>
+                                                            <span class="cargos-deputado__periodo">Desde 17/03/2026</span>
+                                                        </li>
+                                                    </ul>
+                                                <a href="#" role="button" class="exibir-todo-conteudo collapsed" id="toggle-cargos">ver todos</a>
+                                                    <div class="atualizacao-secao"><i class="fas fa-info-circle"></i> Informações atualizadas em 11/12/2026 08:10</div>
+                                            </div>
+                                                        <!---->
+                                    </section>
+                                <section class="emendas-deputado js-emendas-conteiner" id="emendas-section">
+                                    <h2 class="titulo-interno titulo-interno__emendas">Emendas aprovadas ao orçamento da união <span
+                                            class="titulo-interno__ano">2026</span></h2>
+                                    <div class="container-emendas-orcamentarias">
+                                        <p class="emendas-informacao">Deputados podem apresentar emendas ao Orçamento da União, ou seja: sugerir ao
+                                            Poder Executivo gastos específicos, para atender demandas da comunidade que representa. Quando o Congresso
+                                            Nacional aprova as emendas, o Poder Executivo passa a ser obrigado a fazer o gasto indicado.</p>
+                                        <ul class="emendas">
+                                            <li class="emendas__item">
+                                                <p class="emendas__descricao">Incremento Temporario Ao Custeio Dos Servicos De Assistencia Hospitalar E Ambulatorial Para Cumprimento De Metas - No Estado De Sao Paulo</p>
+                                                <ul class="emendas-valores">
+                                                    <li class="emendas-valores__item">
+                                                        <span class="emendas-valores__titulo">Autorizado: <a role="button" title="Autorizado"
+                                                                data-content="A emenda foi aprovada pelo Congresso Nacional e passou a integrar a Lei Orçamentária Anual"
+                                                                data-toggle="popover" href="#" class="icone-ajuda">?</a></span>
+                                                        <span class="emendas-valores__valor">R$ 9.507.061,00</span>
+                                                    </li>
+                                                    <li class="emendas-valores__item">
+                                                        <span class="emendas-valores__titulo">Empenhado: <a role="button" title="Empenhado"
+                                                                data-content="A verba foi reservada pelo Poder Executivo para o gasto destinado pela emenda"
+                                                                data-toggle="popover" href="#" class="icone-ajuda">?</a></span>
+                                                        <span class="emendas-valores__valor">R$ 8.218.639,00</span>
+                                                    </li>
+                                                    <li class="emendas-valores__item">
+                                                        <span class="emendas-valores__titulo">Pago: <a role="button" title="Pago"
+                                                                data-content="O valor da emenda foi transferido para o estado ou município de destino"
+                                                                data-toggle="popover" href="#" class="icone-ajuda">?</a></span>
+                                                        <span class="emendas-valores__valor">R$ 7.299.418,00</span>
+                                                    </li>
+                                                </ul>
+                                            </li>
+                                            <li class="emendas__item">
+                                                <p class="emendas__descricao">Estruturacao De Unidades De Atencao Especializada Em Saude - No Estado De Sao Paulo</p>
+                                                <ul class="emendas-valores">
+                                                    <li class="emendas-valores__item">
+                                                        <span class="emendas-valores__titulo">Autorizado: <a role="button" title="Autorizado"
+                                                                data-content="A emenda foi aprovada pelo Congresso Nacional e passou a integrar a Lei Orçamentária Anual"
+                                                                data-toggle="popover" href="#" class="icone-ajuda">?</a></span>
+                                                        <span class="emendas-valores__valor">R$ 5.317.501,00</span>
+                                                    </li>
+                                                    <li class="emendas-valores__item">
+                                                        <span class="emendas-valores__titulo">Empenhado: <a role="button" title="Empenhado"
+                                                                data-content="A verba foi reservada pelo Poder Executivo para o gasto destinado pela emenda"
+                                                                data-toggle="popover" href="#" class="icone-ajuda">?</a></span>
+                                                        <span class="emendas-valores__valor">R$ 4.337.875,00</span>
+                                                    </li>
+                                                    <li class="emendas-valores__item">
+                                                        <span class="emendas-valores__titulo">Pago: <a role="button" title="Pago"
+                                                                data-content="O valor da emenda foi transferido para o estado ou município de destino"
+                                                                data-toggle="popover" href="#" class="icone-ajuda">?</a></span>
+                                                        <span class="emendas-valores__valor">R$ 1.849.814,50</span>
+                                                    </li>
+                                                </ul>
+                                            </li>
+                                            <li class="emendas__item">
+                                                <p class="emendas__descricao">Incremento Temporario Ao Custeio Dos Servicos De Atencao Primaria A Saude Para Cumprimento De Metas - No Estado De Sao Paulo</p>
+                                                <ul class="emendas-valores">
+                                                    <li class="emendas-valores__item">
+                                                        <span class="emendas-valores__titulo">Autorizado: <a role="button" title="Autorizado"
+                                                                data-content="A emenda foi aprovada pelo Congresso Nacional e passou a integrar a Lei Orçamentária Anual"
+                                                                data-toggle="popover" href="#" class="icone-ajuda">?</a></span>
+                                                        <span class="emendas-valores__valor">R$ 4.623.309,00</span>
+                                                    </li>
+                                                    <li class="emendas-valores__item">
+                                                        <span class="emendas-valores__titulo">Empenhado: <a role="button" title="Empenhado"
+                                                                data-content="A verba foi reservada pelo Poder Executivo para o gasto destinado pela emenda"
+                                                                data-toggle="popover" href="#" class="icone-ajuda">?</a></span>
+                                                        <span class="emendas-valores__valor">R$ 3.750.000,00</span>
+                                                    </li>
+                                                    <li class="emendas-valores__item">
+                                                        <span class="emendas-valores__titulo">Pago: <a role="button" title="Pago"
+                                                                data-content="O valor da emenda foi transferido para o estado ou município de destino"
+                                                                data-toggle="popover" href="#" class="icone-ajuda">?</a></span>
+                                                        <span class="emendas-valores__valor">R$ 2.950.000,00</span>
+                                                    </li>
+                                                </ul>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                    <div class="veja-mais">
+                                        <a href="https://www.camara.leg.br/deputados/999001/todas-emendas?ano=2026" class="veja-mais__item">Todas as
+                                            emendas aprovadas <span class="" aria-hidden="true">&rarr;</span></a>
+                                    </div>
+                                        <div class="atualizacao-secao"><i class="fas fa-info-circle"></i> Informações atualizadas em 11/12/2026 09:12</div>
+                                    <div class="modal fade modal-emenda" id="modal-emenda" tabindex="-1" role="dialog"
+                                        aria-labelledby="fale-deputado__titulo" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered modal-emenda__dialog" role="document">
+                                            <div class="modal-content modal-emenda__content">
+                                                <div class="modal-header modal-emenda__header">
+                                                    <h3 class="modal-title modal-emenda__heading" id="modal-emenda__titulo">Porque apresentei esta
+                                                        emenda</h3>
+                                                    <button type="button" class="close modal-emenda__close" data-dismiss="modal" aria-label="Fechar">
+                                                        <span aria-hidden="true">&times;</span>
+                                                    </button>
+                                                </div>
+                                                <div class="modal-body modal-emenda__body">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </section>
+                                <section class="gastos-deputado js-gastos-conteiner" id="gastos-section">
+                                    <h2 class="titulo-interno titulo-interno__gastos">Gastos e recursos <span
+                                            class="titulo-interno__ano">2026</span></h2>
+                                    <ul class="gastos-anuais-deputado-container">
+                                        <li class="gasto">
+                                            <h3 class="gastos__titulo">Cota parlamentar <a role="button" title="Cota parlamentar"
+                                                    data-content="A Cota para o Exercício da Atividade Parlamentar custeia as despesas do mandato, como passagens aéreas e conta de celular. O valor varia de estado para estado, porque grande parte da cota é gasta com passagens aéreas para Brasília. Algumas despesas são reembolsadas, como as com os Correios, e outras são pagas por débito automático, como a compra de passagens. Nos casos de reembolso, os deputados têm três meses para apresentar os recibos. O valor mensal não utilizado fica acumulado ao longo do ano - isso explica porque em alguns meses o valor gasto pode ser maior que o teto mensal."
+                                                    data-toggle="popover" href="#" class="icone-ajuda">?</a></h3>
+                                            <div class="gasto__row">
+                                                <div class="gasto__col">
+                                                    <p class="gastos__descricao">Percentual gasto</p>
+                                                    <table id="percentualgastocotaparlamentar"
+                                                        class="js-chart js-chart--pie table table-borderless table-striped"
+                                                        aria-label="Percentual gasto da cota parlamentar">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Cota Partamentar</th>
+                                                                <th>Total (R$)</th>
+                                                                <th>Percentual</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <tr>
+                                                                <td>Gasto</td>
+                                                                <td>495.298,09</td>
+                                                                <td>84.06%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>Não utilizado</td>
+                                                                <td>93.887,65</td>
+                                                                <td>15.94%</td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                    <div id="percentualgastocotaparlamentar-chart"></div>
+                                                </div>
+                                                <div class="gasto__col">
+                                                    <p class="gastos__descricao">Gasto mensal</p>
+                                                    <table id="gastomensalcotaparlamentar"
+                                                        class="js-chart js-chart--h-axis-labeled table table-borderless table-striped"
+                                                        aria-label="Gasto mensal da cota parlamentar">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Mês</th>
+                                                                <th>Valor (R$)</th>
+                                                                <th>Percentual</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <tr>
+                                                                <td>JAN</td>
+                                                                <td>45.105,62</td>
+                                                                <td>102.07115260632578%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>FEV</td>
+                                                                <td>35.758,88</td>
+                                                                <td>82.6314981911084%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>MAR</td>
+                                                                <td>36.279,68</td>
+                                                                <td>62.98912056480974%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>ABR</td>
+                                                                <td>42.668,87</td>
+                                                                <td>59.762364428140124%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>MAI</td>
+                                                                <td>68.563,78</td>
+                                                                <td>86.99972680851053%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>JUN</td>
+                                                                <td>72.073,17</td>
+                                                                <td>119.47299261627381%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>JUL</td>
+                                                                <td>66.168,12</td>
+                                                                <td>172.6129072314263%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>AGO</td>
+                                                                <td>19.065,60</td>
+                                                                <td>85.70496124630377%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>SET</td>
+                                                                <td>16.176,48</td>
+                                                                <td>30.37236587250744%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>OUT</td>
+                                                                <td>61.391,03</td>
+                                                                <td>70.43119828315506%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>NOV</td>
+                                                                <td>31.637,19</td>
+                                                                <td>41.707999352967626%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>DEZ</td>
+                                                                <td>409,67</td>
+                                                                <td>0.4344450086174241%</td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                    <div id="gastomensalcotaparlamentar-chart"></div>
+                                                </div>
+                                            </div>
+                                            <div class="veja-mais">
+                                                <a href="https://www.camara.leg.br/cota-parlamentar/resultado-pesquisa-1?tipoPesquisa&#x3D;deputado&amp;dataInicial&#x3D;01%2F2026&amp;dataFinal&#x3D;12%2F2026&amp;tipoDetalhe&#x3D;T&amp;tipoSolicitante&#x3D;D&amp;idSolicitante&#x3D;1&amp;legislatura&#x3D;57"
+                                                    class="veja-mais__item">Detalhamento <span class="" aria-hidden="true">&rarr;</span></a>
+                                            </div>
+                                        </li>
+                                        <li class="gasto">
+                                            <h3 class="gastos__titulo">Verba de gabinete <a role="button" title="Verba de gabinete"
+                                                    data-content="Atualmente, cada deputado tem o limite mensal de R$ 165.806,07 para pagar salários de até 25 secretários parlamentares, que trabalham para o mandato, em Brasília ou nos estados. Eles são indicados diretamente pelos deputados, com salários de R$ 1.710,83 a R$ 25.958,90."
+                                                    data-toggle="popover" href="#" class="icone-ajuda">?</a></h3>
+                                            <div class="gasto__row">
+                                                <div class="gasto__col">
+                                                    <p class="gastos__descricao">Percentual gasto</p>
+                                                    <table id="percentualgastoverbagabinete"
+                                                        class="js-chart js-chart--pie table table-borderless table-striped"
+                                                        aria-label="Percentual gasto da verba de gabinete">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Verba de gabinete</th>
+                                                                <th>Total (R$)</th>
+                                                                <th>Percentual</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <tr>
+                                                                <td>Gasto</td>
+                                                                <td>1.051.128,63</td>
+                                                                <td>94.85%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>Não utilizado</td>
+                                                                <td>57.063,90</td>
+                                                                <td>5.15%</td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                    <div id="percentualgastoverbagabinete-chart"></div>
+                                                </div>
+                                                <div class="gasto__col">
+                                                    <p class="gastos__descricao">Gasto mensal</p>
+                                                    <table id="gastomensalverbagabinete"
+                                                        class="js-chart js-chart--h-axis-labeled table table-borderless table-striped"
+                                                        aria-label="Gasto mensal da verba de gabinete">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Mês</th>
+                                                                <th>Total (R$)</th>
+                                                                <th>Percentual</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            <tr>
+                                                                <td>JAN</td>
+                                                                <td>132.159,72</td>
+                                                                <td>99.24%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>FEV</td>
+                                                                <td>129.592,17</td>
+                                                                <td>88.77%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>MAR</td>
+                                                                <td>137.934,88</td>
+                                                                <td>83.19%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>ABR</td>
+                                                                <td>157.037,30</td>
+                                                                <td>94.71%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>MAI</td>
+                                                                <td>164.543,90</td>
+                                                                <td>99.24%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>JUN</td>
+                                                                <td>165.164,89</td>
+                                                                <td>99.61%</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td>JUL</td>
+                                                                <td>164.695,77</td>
+                                                                <td>99.33%</td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                    <div id="gastomensalverbagabinete-chart"></div>
+                                                </div>
+                                            </div>
+                                            <div class="veja-mais">
+                                                <a href="https://www.camara.leg.br/deputados/999001/verba-gabinete?ano=2026" class="veja-mais__item">Veja
+                                                    mais <span class="" aria-hidden="true">&rarr;</span></a>
+                                            </div>
+                                                <div class="atualizacao-secao"><i class="fas fa-info-circle"></i> Informações de gastos atualizadas em 11/12/2026 05:10</div>
+                                        </li>
+                                    </ul>
+                                </section>
+                                <section class="recursos-deputado js-recursos-beneficios-conteiner" id="recursos-section">
+                                    <ul class="recursos-beneficios-deputado-container" aria-labelledby="titulo-recursos-beneficios-deputado">
+                                        <li>
+                                            <div class="beneficio">
+                                                <h3 class="beneficio__titulo">Pessoal de gabinete <a role="button" title="Pessoal de gabinete"
+                                                        data-content="São os funcionários que trabalham para o mandato parlamentar. Em sua maioria, ocupam o cargo de secretário parlamentar. São contratados e demitidos livremente pelo deputado para trabalhar em Brasília ou no estado de origem. O gabinete pode ter até 25 secretários parlamentares, pagos pela verba de gabinete, além de funcionários cedidos por outras área da Câmara."
+                                                        data-toggle="popover" href="#" class="icone-ajuda">?</a></h3>
+                                                <a href="https://www.camara.leg.br/deputados/999001/pessoal-gabinete?ano=2026"
+                                                    class="beneficio__info beneficio__info--centralizado beneficio--com-icone beneficio--icone-pessoal-gabinete">
+                                                    38 pessoas neste ano, sendo 23 ativas atualmente
+                                                </a>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="beneficio">
+                                                <h3 class="beneficio__titulo">Salário mensal bruto
+                                                    <a role="button" title="Salário mensal bruto"
+                                                        data-content="O salário de um deputado federal atualmente é R$ 46.366,19. A remuneração mensal leva em conta o comparecimento às sessões deliberativas do Plenário. Ausência não justificada leva a desconto no salário."
+                                                        data-toggle="popover" href="#" class="icone-ajuda">?
+                                                    </a>
+                                                </h3>
+                                                <a href="https://www.camara.leg.br/deputados/999001/remuneracao?ano=2026" class="beneficio__info">R$
+                                                    46.366,19</a>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="beneficio">
+                                                <h3 class="beneficio__titulo">Imóvel funcional <a role="button" title="Imóvel funcional"
+                                                        data-content="A Câmara possui 447 apartamentos funcionais disponíveis para os deputados federais. Eles foram construídos na década de 1970, quando a Câmara tinha 420 deputados. Com a Constituição de 1988 e criação de novos estados, a representação parlamentar cresceu, chegando a 513 deputados - por isso, há mais deputados do que apartamentos funcionais. Os que não ocupam apartamentos podem receber o auxílio-moradia."
+                                                        data-toggle="popover" href="#" class="icone-ajuda">?</a></h3>
+                                                <span
+                                                    class="beneficio__info beneficio__info--centralizado beneficio--com-icone beneficio--icone-imovel-funcional">
+                                                    Faz uso desde 16/04/2019
+                                                </span>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="beneficio beneficio__auxilio-moradia">
+                                                <h3 class="beneficio__titulo">Auxílio-moradia <a role="button" title="Auxílio-moradia"
+                                                        data-content="Os deputados federais têm direito a receber auxílio-moradia de R$ 4.253,00 quando não ocupam um dos 447 apartamentos funcionais que a Câmara tem em Brasília. O auxílio-moradia pode ser pago diretamente no contracheque ou por reembolso, mediante a apresentação de recibo de aluguel ou hotel. Se o aluguel for maior do que o valor do auxílio-moradia, o deputado pode pagar a diferença com verba da cota parlamentar, que ele recebe para arcar com os gastos do mandato. Esse complemento é limitado a R$ 4.148,80. Aqui estão listados apenas os valores do auxílio-moradia."
+                                                        data-toggle="popover" href="#" class="icone-ajuda">?</a></h3>
+                                                <span class="beneficio__info">
+                                Não recebe o auxílio                </span>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="beneficio beneficio__viagens">
+                                                <h3 class="beneficio__titulo">Viagens em missão oficial <a role="button"
+                                                        title="Viagens em missão oficial"
+                                                        data-content="O deputado tem direito a receber diárias quando viaja em missão oficial. Nas viagens nacionais, o valor é de R$ 842,00. Nas viagens internacionais, o valor da diária é de US$ 391,00 para países da América do Sul, e de US$ 428,00 para outros países."
+                                                        data-toggle="popover" href="#" class="icone-ajuda">?</a></h3>
+                                                    <span class="beneficio__info">
+                                0                    </span>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="beneficio">
+                                                <h3 class="beneficio__titulo">Passaporte diplomático <a role="button" title="Passaporte diplomático"
+                                                        data-content="Deputados têm direito a passaportes diplomáticos para si e para seus dependentes. Os passaportes diplomáticos dispensam a retirada de visto de entrada em alguns países."
+                                                        data-toggle="popover" href="#" class="icone-ajuda">?</a></h3>
+                                                <a href="/transparencia/missao-oficial/passaportes-diplomaticos/busca?deputado=999001"
+                                                    class="beneficio__info beneficio__info--centralizado beneficio--com-icone beneficio--icone-passaporte">
+                                                    Possui
+                                                </a>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                        <div class="atualizacao-secao"><i class="fas fa-info-circle"></i> Informações de recursos atualizadas em 11/12/2026 06:18</div>
+                                </section>
+                            </div>
+                        </div>
+                        <div class="l-grid__item l-grid__item--coluna-direita">
+                                <section class="agenda-deputado">
+                                    <div class="titulo-secao-container">
+                                        <h2 class="titulo-secao">
+                                            <span class="titulo-secao__agenda">Agenda do Deputado</span>
+         
+</div></body></html>
