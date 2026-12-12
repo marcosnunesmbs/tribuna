@@ -13,6 +13,10 @@ import './globals.css';
 const texto = Source_Sans_3({ subsets: ['latin'], variable: '--fonte-texto', display: 'swap' });
 const citacao = Source_Serif_4({ subsets: ['latin'], variable: '--fonte-citacao', display: 'swap' });
 
+// Tudo é montado a cada pedido, inclusive a página 404 (a coluna da direita consulta o banco). Sem isto o
+// build pré-renderiza o /_not-found e precisa do MySQL, o que quebra o build da imagem Docker.
+export const dynamic = 'force-dynamic';
+
 // Meta tags padrão. Ícones e imagem de compartilhamento vêm de app/icon.tsx, app/apple-icon.tsx e
 // app/opengraph-image.tsx; a página de cada citação tem a sua (app/citacao/[id]/opengraph-image.tsx).
 export const metadata: Metadata = {
