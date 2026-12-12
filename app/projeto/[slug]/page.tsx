@@ -29,12 +29,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-// Ordem dos grupos em "Todas as votações". Procedimentos ficam recolhidos.
+// Ordem dos grupos em "Todas as votações". Destaques e procedimentos ficam recolhidos (RECOLHIDOS).
 const GRUPOS = [
   ['principal', 'Texto principal'],
-  ['destaque', 'Destaques e emendas'],
   ['redacao_final', 'Redação final'],
   ['a_classificar', 'Outras votações'],
+] as const;
+
+/** Votações que ficam numa expansão fechada: tipo, singular, plural e exemplos. */
+const RECOLHIDOS = [
+  ['destaque', 'votação de destaque ou emenda', 'votações de destaques e emendas', 'trechos votados em separado, emendas de plenário…'],
+  ['procedimento', 'votação de procedimento', 'votações de procedimento', 'requerimentos, urgência, adiamento…'],
 ] as const;
 
 export default async function PaginaProjeto({ params }: Props) {
@@ -161,7 +166,6 @@ export default async function PaginaProjeto({ params }: Props) {
           <h2 id="todas" className="font-serif text-xl font-bold">Todas as votações ({votacoes.length})</h2>
           {casas.map((c) => {
             const daCasa = votacoes.filter((v) => v.casa === c);
-            const procedimentos = daCasa.filter((v) => v.tipo === 'procedimento');
             return (
               <div key={c} className="flex flex-col gap-2">
                 <h3 className="font-semibold">{nomeCasa(c)}</h3>
@@ -174,14 +178,17 @@ export default async function PaginaProjeto({ params }: Props) {
                     </div>
                   ) : null;
                 })}
-                {procedimentos.length > 0 && (
-                  <details className="group">
-                    <summary className="cursor-pointer text-sm text-base-content/70">
-                      {procedimentos.length} {procedimentos.length === 1 ? 'votação de procedimento' : 'votações de procedimento'} (requerimentos, urgência, adiamento…)
-                    </summary>
-                    <ul className="-mx-4 mt-2 border-t border-base-300">{procedimentos.map((v) => <ItemVotacao key={v.id} v={v} sigla={p.sigla} url={urlVotacao(p, v.casa, v.idOficial)} />)}</ul>
-                  </details>
-                )}
+                {RECOLHIDOS.map(([tipo, um, varios, exemplo]) => {
+                  const lista = daCasa.filter((v) => v.tipo === tipo);
+                  return lista.length ? (
+                    <details key={tipo} className="group">
+                      <summary className="cursor-pointer text-sm text-base-content/70">
+                        {lista.length} {lista.length === 1 ? um : varios} ({exemplo})
+                      </summary>
+                      <ul className="-mx-4 mt-2 border-t border-base-300">{lista.map((v) => <ItemVotacao key={v.id} v={v} sigla={p.sigla} url={urlVotacao(p, v.casa, v.idOficial)} />)}</ul>
+                    </details>
+                  ) : null;
+                })}
               </div>
             );
           })}

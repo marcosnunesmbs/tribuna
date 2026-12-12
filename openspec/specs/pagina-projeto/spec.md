@@ -68,13 +68,13 @@ Votação simbólica SHALL aparecer como "votação simbólica, sem registro ind
 
 ### Requirement: Todas as votações
 A página SHALL listar todas as votações do projeto, agrupadas por Casa e tipo, da mais recente para a mais
-antiga; as de procedimento MUST vir recolhidas. Cada uma mostra a descrição oficial, o resultado, o placar se
+antiga; as de destaque ou emenda e as de procedimento MUST vir recolhidas, cada tipo num grupo próprio. Cada uma mostra a descrição oficial, o resultado, o placar se
 nominal e o link para o explorador só quando há votos guardados (texto principal, redação final, a classificar).
 
 #### Scenario: Muitas votações
-- **GIVEN** um projeto com 28 votações, 20 delas de procedimento
+- **GIVEN** um projeto com 28 votações, 20 delas de procedimento e 5 de destaque ou emenda
 - **WHEN** o visitante abre "Todas as votações"
-- **THEN** vê as 8 restantes abertas e as 20 de procedimento num grupo recolhido
+- **THEN** vê as 3 restantes abertas, as 5 de destaque num grupo recolhido e as 20 de procedimento em outro
 
 ### Requirement: Explorador por voto e por partido
 A página da votação nominal SHALL mostrar o hemiciclo da Casa com uma marca por cadeira, colorida pelo voto,
