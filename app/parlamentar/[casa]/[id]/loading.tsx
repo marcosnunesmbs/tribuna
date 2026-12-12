@@ -18,8 +18,12 @@ export default function Carregar() {
           <Bloco className="h-4 w-full max-w-md" />
           <Bloco className="h-4 w-56" />
         </div>
-        <div className="mt-3 flex gap-4 border-b border-base-300 px-4 pb-3">
-          {['w-14', 'w-24', 'w-20', 'w-28'].map((w, i) => <Bloco key={i} className={`h-5 ${w}`} />)}
+        {/* "Votos" fixa e separada; as abas de tema rolam ao lado. */}
+        <div className="mt-3 flex border-b border-base-300">
+          <div className="shrink-0 border-r border-base-300 px-4 py-3"><Bloco className="h-5 w-16" /></div>
+          <div className="flex min-w-0 gap-4 overflow-hidden px-4 py-3">
+            {['w-14', 'w-24', 'w-20', 'w-28'].map((w, i) => <Bloco key={i} className={`h-5 shrink-0 ${w}`} />)}
+          </div>
         </div>
       </div>
       <div className="-mt-4"><ListaEsqueleto borda={false} /></div>

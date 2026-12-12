@@ -129,3 +129,98 @@ export async function imagemDaCitacao(c: Citacao, { width, height }: { width: nu
     { width, height, fonts: lista, headers: init.headers },
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+// Cartão do resultado de uma votação: 1200×630 (prévia) e 1080×1080 (baixar). Faixa na cor da Casa, Casa,
+// data e turno, projeto, apelido ou resumo curto (nunca a ementa cortada), resultado, placar com números e
+// a linha do quórum, e o endereço. Cores dos votos fixas (as do tema claro do site).
+
+export type ImagemResultado = {
+  casa: 'camara' | 'senado';
+  quando: string; // "10/12/2026 · 1º turno"
+  projeto: string; // "PEC 26/2026"
+  subtitulo: string | null; // apelido ou resumo curto
+  titulo: string; // "Câmara aprova a PEC 26/2026 em 1º turno"
+  aprovada: boolean | null;
+  placar: { sim: number; nao: number; abstencao: number; outros: number; ausentes: number } | null; // null: simbólica
+  quorum: number | null;
+  caminho: string;
+};
+
+const VOTO_IMG = { sim: '#257de0', nao: '#ec4647', abs: '#5f6b78', outro: '#959fab', ausente: '#dbe0e5' };
+
+export async function imagemDoResultado(r: ImagemResultado, { width, height }: { width: number; height: number }, init: { headers?: Record<string, string> } = {}) {
+  const lista = await fontes();
+  const quadrado = height >= width;
+  const cor = r.casa === 'camara' ? CORES_CLARO.camara : CORES_CLARO.senado;
+  const casa = r.casa === 'camara' ? 'Câmara dos Deputados' : 'Senado Federal';
+  const endereco = `${URL_SITE.replace(/^https?:\/\//, '')}${r.caminho}`;
+  const corResultado = r.aprovada ? '#1f7a3d' : r.aprovada === false ? '#b3261e' : TINTA;
+  const fmt = (n: number) => n.toLocaleString('pt-BR');
+  const letraTitulo = r.titulo.length <= 50 ? (quadrado ? 76 : 64) : r.titulo.length <= 90 ? (quadrado ? 62 : 52) : (quadrado ? 50 : 42);
+
+  const p = r.placar;
+  const partes = p ? [
+    { n: p.sim, cor: VOTO_IMG.sim }, { n: p.abstencao, cor: VOTO_IMG.abs }, { n: p.outros, cor: VOTO_IMG.outro },
+    { n: p.ausentes, cor: VOTO_IMG.ausente }, { n: p.nao, cor: VOTO_IMG.nao },
+  ].filter((x) => x.n > 0) : [];
+  const total = partes.reduce((s, x) => s + x.n, 0);
+  const quorumPct = p && r.quorum && total && r.quorum <= total ? (r.quorum / total) * 100 : null;
+
+  const placar = p ? (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', position: 'relative', width: '100%', height: quadrado ? 40 : 34 }}>
+        <div style={{ display: 'flex', width: '100%', height: '100%', gap: 4 }}>
+          {partes.map((x, i) => (
+            <div key={i} style={{ display: 'flex', flexGrow: x.n, flexBasis: 0, background: x.cor,
+              borderRadius: `${i === 0 ? 8 : 0}px ${i === partes.length - 1 ? 8 : 0}px ${i === partes.length - 1 ? 8 : 0}px ${i === 0 ? 8 : 0}px` }} />
+          ))}
+        </div>
+        {quorumPct != null && (
+          <div style={{ display: 'flex', position: 'absolute', top: -8, bottom: -8, left: `${quorumPct}%`, width: 4, marginLeft: -2, background: TINTA }} />
+        )}
+      </div>
+      <div style={{ display: 'flex', gap: 28, fontSize: quadrado ? 34 : 30, alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', width: 20, height: 20, borderRadius: 10, background: VOTO_IMG.sim }} />
+          <span>Sim</span><span style={{ fontWeight: 600 }}>{fmt(p.sim)}</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', width: 20, height: 20, borderRadius: 10, background: VOTO_IMG.nao }} />
+          <span>Não</span><span style={{ fontWeight: 600 }}>{fmt(p.nao)}</span>
+        </div>
+        {r.quorum ? <div style={{ display: 'flex', opacity: 0.7, fontSize: quadrado ? 26 : 24 }}>{`quórum ${fmt(r.quorum)}`}</div> : null}
+      </div>
+    </div>
+  ) : (
+    <div style={{ display: 'flex', fontSize: quadrado ? 30 : 28, opacity: 0.75 }}>Votação simbólica, sem registro individual</div>
+  );
+
+  return new ImageResponse(
+    (
+      <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', background: PAPEL, color: TINTA, fontFamily: 'Sans' }}>
+        <div style={{ display: 'flex', width: '100%', height: 14, background: cor }} />
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, padding: quadrado ? '60px 72px 0 72px' : '40px 72px 0 72px', gap: quadrado ? 26 : 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: quadrado ? 30 : 27 }}>
+            <div style={{ display: 'flex', background: cor, color: '#fff', borderRadius: 999, padding: '4px 18px', fontWeight: 600 }}>{casa}</div>
+            <div style={{ display: 'flex', opacity: 0.75 }}>{r.quando}</div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', fontSize: quadrado ? 34 : 30, fontWeight: 600 }}>{r.projeto}</div>
+            {r.subtitulo && <div style={{ display: 'flex', fontSize: quadrado ? 30 : 26, opacity: 0.8 }}>{r.subtitulo}</div>}
+          </div>
+          <div style={{ display: 'flex', flex: 1, alignItems: 'center', fontFamily: 'Serif', fontWeight: 700, fontSize: letraTitulo, lineHeight: 1.15, color: corResultado }}>
+            {r.titulo}
+          </div>
+          {placar}
+        </div>
+        <div style={{ display: 'flex', flexShrink: 0, alignItems: 'center', justifyContent: 'space-between', gap: 24,
+          padding: quadrado ? '40px 72px 52px 72px' : '22px 72px 30px 72px' }}>
+          <Marca altura={quadrado ? 56 : 52} fundo={PAPEL} />
+          <div style={{ display: 'flex', fontSize: quadrado ? 22 : 19, opacity: 0.7 }}>{endereco}</div>
+        </div>
+      </div>
+    ),
+    { width, height, fonts: lista, headers: init.headers },
+  );
+}

@@ -149,3 +149,36 @@ export function PainelEsqueleto({ secoes = 2 }: { secoes?: number }) {
     </Carregando>
   );
 }
+
+/** Barra do placar (`BarraPlacar`): a barra e a linha dos números. */
+export function PlacarEsqueleto() {
+  return (
+    <div className="flex flex-col gap-2">
+      <Bloco className="h-6 w-full rounded-full" />
+      <Bloco className="h-4 w-64" />
+    </div>
+  );
+}
+
+/** Cartão de resultado da página do projeto (Casa, data, resultado e placar). */
+export function ResultadoEsqueleto() {
+  return (
+    <div className="flex flex-col gap-2 rounded-box border border-base-300 p-4">
+      <Bloco className="h-4 w-40" />
+      <Bloco className="h-6 w-56" />
+      <PlacarEsqueleto />
+    </div>
+  );
+}
+
+/** Explorador de votos: abas, filtros e o hemiciclo. */
+export function ExploradorEsqueleto() {
+  return (
+    <div className="flex flex-col gap-4">
+      <Bloco className="h-7 w-32" />
+      <div className="flex gap-4"><Bloco className="h-8 w-20" /><Bloco className="h-8 w-24" /><Bloco className="h-8 w-28" /></div>
+      <div className="flex gap-2"><Bloco className="h-8 w-32" /><Bloco className="h-8 w-32" /><Bloco className="h-8 w-24" /><Bloco className="h-8 flex-1" /></div>
+      <Bloco className="mx-auto aspect-[2/1] w-full max-w-lg rounded-t-full" />
+    </div>
+  );
+}

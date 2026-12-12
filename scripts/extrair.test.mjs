@@ -167,3 +167,22 @@ test('prompt lista só os temas recebidos e traz a fala entre marcadores', () =>
   assert.match(p, /<<<FALA\n[\s\S]*merenda[\s\S]*\nFALA>>>/);
   assert.doesNotMatch(p, /educacao/);
 });
+
+test('conferirResposta: projetos da lista; citação só com projeto, sem tema', () => {
+  const trecho = 'Precisamos ampliar o orçamento da saúde básica nos municípios do interior, porque as filas só aumentam.';
+  const so = conferirResposta({ relevante: true, trecho, temas: [], projetos: ['pec-26-2026', 'pl-1-2000'], motivo: '' }, FALA_IA, ['saude'], ['pec-26-2026']);
+  assert.equal(so.tipo, 'citacao');
+  assert.deepEqual([so.temas, so.projetos], [[], ['pec-26-2026']]);
+  const nenhum = conferirResposta({ relevante: true, trecho, temas: [], projetos: ['pl-1-2000'], motivo: '' }, FALA_IA, ['saude'], ['pec-26-2026']);
+  assert.equal(nenhum.tipo, 'nada');
+  // Resposta sem o campo (motor antigo) continua valendo pelos temas.
+  assert.deepEqual(conferirResposta({ relevante: true, trecho, temas: ['saude'], motivo: '' }, FALA_IA, ['saude']).projetos, []);
+});
+
+test('prompt com projetos acompanhados: identificador, apelido, resumo e ementa cortada', () => {
+  const fala = { transcricao: FALA_IA, parlamentar: 'Fulano de Tal', partido: 'PX', uf: 'AC', casa: 'camara', data: '01/12/2026', tipo: 'Breves' };
+  const p = montarPrompt(fala, [{ slug: 'saude', nome: 'Saúde', palavrasChave: [] }],
+    [{ slug: 'pec-26-2026', sigla: 'PEC', numero: 26, ano: 2026, apelido: 'PEC do exemplo', resumo: 'Muda regras.', ementa: 'x'.repeat(500) }]);
+  assert.match(p, /Projetos em discussão no Congresso:\n- pec-26-2026: PEC 26\/2026 \("PEC do exemplo"\)\n {2}Resumo: Muda regras\.\n {2}Ementa: x{400}…/);
+  assert.doesNotMatch(montarPrompt(fala, [{ slug: 'saude', nome: 'Saúde', palavrasChave: [] }]), /Projetos em discussão/);
+});

@@ -93,6 +93,37 @@ const ALTERACOES = [
          ADD COLUMN filtros JSON NULL AFTER dias`,
     ],
   },
+  {
+    // Projetos e votações: aberturas da página do projeto e da votação.
+    nome: 'estatisticas_diarias: páginas de projeto e de votação',
+    aplicada: async (db) => {
+      const [r] = await db.query(
+        `SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'estatisticas_diarias' AND COLUMN_NAME = 'pagina'`,
+      );
+      return String(r[0]?.t ?? '').includes("'votacao'");
+    },
+    sql: [`ALTER TABLE estatisticas_diarias MODIFY pagina ENUM('citacao', 'parlamentar', 'tema', 'partido', 'uf', 'projeto', 'votacao') NOT NULL`],
+  },
+  {
+    nome: 'projetos.ia_* (temas sugeridos pela IA)',
+    aplicada: (db) => existeColuna(db, 'projetos', 'classificado_em'),
+    sql: [
+      `ALTER TABLE projetos ADD COLUMN ia_temas JSON NULL AFTER na_pauta_em, ADD COLUMN ia_tema_novo JSON NULL AFTER ia_temas,
+         ADD COLUMN ia_motivo VARCHAR(500) NULL AFTER ia_tema_novo, ADD COLUMN ia_motor VARCHAR(160) NULL AFTER ia_motivo,
+         ADD COLUMN classificado_em DATETIME NULL AFTER ia_motor, ADD KEY classificado_em (classificado_em)`,
+    ],
+  },
+  {
+    nome: 'citacoes.projetos_conferidos_em',
+    aplicada: (db) => existeColuna(db, 'citacoes', 'projetos_conferidos_em'),
+    sql: ['ALTER TABLE citacoes ADD COLUMN projetos_conferidos_em DATETIME NULL AFTER decidido_em'],
+  },
+  {
+    nome: 'uso_ia.projeto_id',
+    aplicada: (db) => existeColuna(db, 'uso_ia', 'projeto_id'),
+    sql: ['ALTER TABLE uso_ia ADD COLUMN projeto_id INT UNSIGNED NULL AFTER fala_id'],
+  },
 ];
 
 async function existeColuna(db, tabela, coluna) {

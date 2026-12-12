@@ -27,7 +27,9 @@ export const entradaDaFala = (fala) => ({
 
 /** Saída do trace: o resultado da análise, sem o parágrafo de contexto (já está na entrada). */
 export function resumoDaAnalise(r) {
-  if (r.tipo === 'citacao') return { resultado: 'citacao', trecho: r.trecho, temas: r.temas, motivo: r.motivo };
+  if (r.tipo === 'citacao') {
+    return { resultado: 'citacao', trecho: r.trecho, temas: r.temas, ...(r.projetos?.length ? { projetos: r.projetos } : {}), motivo: r.motivo };
+  }
   if (r.tipo === 'rejeitada') return { resultado: 'rejeitada', motivo: r.motivo, trechoIa: r.trechoIa };
   return { resultado: r.tipo, motivo: r.motivo };
 }

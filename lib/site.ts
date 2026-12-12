@@ -30,6 +30,12 @@ export const urlTema = (slug: string) => `/tema/${slug}`;
 // Partido pela sigla ("PCdoB" -> /partido/pcdob) e estado pela UF ("DF" -> /uf/df).
 export const urlPartido = (sigla: string) => `/partido/${slugificar(sigla)}`;
 export const urlUf = (uf: string) => `/uf/${uf.toLowerCase()}`;
+// Projeto e votação: /projeto/pec-26-2026 e /projeto/pec-26-2026/votacao/camara-2119881-412.
+type RefProjeto = { sigla: string; numero: number; ano: number };
+export const urlProjeto = (p: RefProjeto) => `/projeto/${p.sigla.toLowerCase()}-${p.numero}-${p.ano}`;
+export const urlVotacao = (p: RefProjeto, casa: 'camara' | 'senado', idOficial: string) =>
+  `${urlProjeto(p)}/votacao/${casa}-${encodeURIComponent(idOficial)}`;
+export const urlProjetos = '/projetos';
 
 // Página oficial do parlamentar na Casa (dados estruturados, sameAs).
 export const urlOficialParlamentar = (casa: 'camara' | 'senado', id: number | string) =>

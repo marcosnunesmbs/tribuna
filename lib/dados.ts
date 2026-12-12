@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
 import { cache } from 'react';
 import { type Parametro, valorDe } from './parametros.mjs';
+import { TIPOS_COM_VOTOS, guardaVotos, mencionaProjeto } from '@/scripts/votacoes.mjs';
 
 export type Status = 'pendente' | 'publicada' | 'descartada';
 export const STATUS: Status[] = ['pendente', 'publicada', 'descartada'];
@@ -18,6 +19,7 @@ export type Citacao = {
   horaConhecida: boolean; // Senado só informa a data
   tipoDiscurso: string;
   temas: string[]; // slugs
+  projetos: ProjetoDaCitacao[]; // projetos acompanhados de que o trecho trata (citacao_projetos)
   trecho: string;
   contexto: string;
   linkTranscricao: string | null; // texto oficial da fala
@@ -31,6 +33,8 @@ export type Citacao = {
   motor: string | null; // quem escolheu o trecho (ex.: gemini/gemini-2.5-flash)
   motivo: string | null; // justificativa da IA
 };
+
+export type ProjetoDaCitacao = { id: number; sigla: string; numero: number; ano: number; apelido: string | null };
 
 export type Tema = {
   slug: string;
@@ -82,7 +86,10 @@ const SELECT_CITACAO = `
          CAST(p.id_oficial AS CHAR) AS parlamentarId, p.nome AS parlamentar,
          COALESCE(f.partido, p.partido) AS partido, COALESCE(f.uf, p.uf) AS uf, p.casa,
          (SELECT JSON_ARRAYAGG(t.slug) FROM citacao_temas ct JOIN temas t ON t.id = ct.tema_id
-           WHERE ct.citacao_id = c.id) AS temas
+           WHERE ct.citacao_id = c.id) AS temas,
+         (SELECT JSON_ARRAYAGG(JSON_OBJECT('id', pr.id, 'sigla', pr.sigla, 'numero', pr.numero, 'ano', pr.ano, 'apelido', pr.apelido))
+            FROM citacao_projetos cp JOIN projetos pr ON pr.id = cp.projeto_id
+           WHERE cp.citacao_id = c.id AND pr.acompanhar) AS projetos
     FROM citacoes c
     JOIN falas f ON f.id = c.fala_id
     JOIN parlamentares p ON p.id = f.parlamentar_id`;
@@ -91,6 +98,7 @@ const paraCitacao = (r: Record<string, unknown>) =>
   ({
     ...r,
     temas: json<string[]>(r.temas, []),
+    projetos: json<ProjetoDaCitacao[]>(r.projetos, []),
     horaConhecida: Boolean(r.horaConhecida),
     segundoVideo: r.segundoVideo == null ? null : Number(r.segundoVideo),
     publicadaEm: Number(r.publicadaEm),
@@ -129,7 +137,68 @@ export async function carregarFila(status: Status, limite: number, deslocamento:
     `${SELECT_CITACAO} WHERE c.status = ? ORDER BY f.data DESC LIMIT ? OFFSET ?`,
     [status, limite, deslocamento],
   );
-  return { citacoes: linhas.map(paraCitacao), contagem, temas: await carregarTemas() };
+  const acompanhados = await consultar<Record<string, unknown>>(
+    'SELECT id, sigla, numero, ano, apelido FROM projetos WHERE acompanhar ORDER BY sigla, ano DESC, numero DESC');
+  return {
+    citacoes: linhas.map(paraCitacao), contagem, temas: await carregarTemas(),
+    acompanhados: acompanhados.map((p): ProjetoDaCitacao => ({
+      id: Number(p.id), sigla: String(p.sigla), numero: Number(p.numero), ano: Number(p.ano), apelido: (p.apelido as string) || null,
+    })),
+  };
+}
+
+/** Fila: o admin define os projetos da citação. Os que ficam mantêm a origem; os novos entram como 'admin'. */
+export async function definirProjetosDaCitacao(citacaoId: string, projetoIds: number[]) {
+  const ids = projetoIds.filter((n) => Number.isInteger(n) && n > 0);
+  if (ids.length) {
+    await executar(`DELETE FROM citacao_projetos WHERE citacao_id = ? AND projeto_id NOT IN (${ids.map(() => '?').join(', ')})`, [citacaoId, ...ids]);
+  } else {
+    await executar('DELETE FROM citacao_projetos WHERE citacao_id = ?', [citacaoId]);
+  }
+  for (const id of ids) {
+    await executar(
+      `INSERT IGNORE INTO citacao_projetos (citacao_id, projeto_id, origem)
+       SELECT ?, id, 'admin' FROM projetos WHERE id = ? AND acompanhar`, [citacaoId, id]);
+  }
+}
+
+/** Publicadas que "Vincular citações publicadas" ainda não conferiu. */
+export async function contarSemConferir() {
+  const [r] = await consultar<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM citacoes WHERE status = 'publicada' AND projetos_conferidos_em IS NULL");
+  return Number(r?.n ?? 0);
+}
+
+export type VinculoFeito = {
+  citacao: string; projeto: number; parlamentar: string; data: string; trecho: string;
+  sigla: string; numero: number; ano: number; apelido: string | null;
+};
+
+/** Os vínculos de uma execução que ainda existem, com o que o admin precisa para conferir. */
+export async function detalharVinculos(vinculos: { citacao: string; projeto: number }[]): Promise<VinculoFeito[]> {
+  if (!vinculos.length) return [];
+  const linhas = await consultar<Record<string, unknown>>(
+    `SELECT cp.citacao_id AS citacao, cp.projeto_id AS projeto, pa.nome AS parlamentar, DATE_FORMAT(f.data, '%d/%m/%Y') AS data,
+            c.trecho, pr.sigla, pr.numero, pr.ano, pr.apelido
+       FROM citacao_projetos cp JOIN citacoes c ON c.id = cp.citacao_id JOIN falas f ON f.id = c.fala_id
+       JOIN parlamentares pa ON pa.id = f.parlamentar_id JOIN projetos pr ON pr.id = cp.projeto_id
+      WHERE (cp.citacao_id, cp.projeto_id) IN (${vinculos.map(() => '(?, ?)').join(', ')})
+      ORDER BY f.data DESC`, vinculos.flatMap((v) => [v.citacao, v.projeto]));
+  return linhas.map((r) => ({
+    citacao: String(r.citacao), projeto: Number(r.projeto), parlamentar: String(r.parlamentar), data: String(r.data),
+    trecho: String(r.trecho), sigla: String(r.sigla), numero: Number(r.numero), ano: Number(r.ano), apelido: (r.apelido as string) || null,
+  }));
+}
+
+export async function removerVinculo(citacaoId: string, projetoId: number) {
+  await executar('DELETE FROM citacao_projetos WHERE citacao_id = ? AND projeto_id = ?', [citacaoId, projetoId]);
+}
+
+/** Citações publicadas ligadas ao projeto (vínculo gravado), da mais recente para a mais antiga. */
+export async function idsCitacoesDoProjeto(projetoId: number) {
+  const linhas = await consultar<{ id: string }>(
+    'SELECT citacao_id AS id FROM citacao_projetos WHERE projeto_id = ?', [projetoId]);
+  return new Set(linhas.map((l) => l.id));
 }
 
 // "Publicar todas": o admin aprova o que viu. Se o robô trocou, criou ou apagou uma pendente
@@ -424,6 +493,46 @@ export async function carregarRobo(padrao: ConfigRobo) {
 export const salvarConfigRobo = (config: ConfigRobo) => gravarChave('robo', config);
 export const guardarTesteMotor = (t: TesteMotor) => gravarChave('robo-teste', t);
 
+// ---------- Coleta de votações (aba Votações do painel do robô) ----------
+
+export type ConfigVotacoes = { agendamento: { ativo: boolean } };
+export const CONFIG_VOTACOES_PADRAO: ConfigVotacoes = { agendamento: { ativo: false } };
+export type ColetaVotacoes = {
+  id: number;
+  origem: 'manual' | 'agendada' | 'terminal';
+  rotina: 'votacoes' | 'pauta' | 'situacao';
+  de: string | null;
+  ate: string | null;
+  inicio: string;
+  fim: string | null;
+  status: 'rodando' | 'ok' | 'erro' | 'interrompida';
+  novas: number;
+  votos: number;
+  erros: number;
+  log: string;
+};
+
+export async function carregarColetasVotacoes() {
+  const salvo = (await lerChave<Partial<ConfigVotacoes>>('votacoes')) ?? {};
+  const config: ConfigVotacoes = { agendamento: { ...CONFIG_VOTACOES_PADRAO.agendamento, ...(salvo.agendamento ?? {}) } };
+  const linhas = await consultar<Record<string, unknown>>(
+    `SELECT id, origem, rotina, DATE_FORMAT(de, '%Y-%m-%d') AS de, DATE_FORMAT(ate, '%Y-%m-%d') AS ate,
+            DATE_FORMAT(inicio, '%Y-%m-%dT%H:%i:%s') AS inicio, DATE_FORMAT(fim, '%Y-%m-%dT%H:%i:%s') AS fim,
+            status, novas, votos, erros, COALESCE(log, '') AS log
+       FROM coletas_votacoes ORDER BY id DESC LIMIT 20`,
+  );
+  const [trava] = await consultar<{ emUso: number | null }>(`SELECT IS_USED_LOCK('tribuna_votacoes') AS emUso`);
+  const rodando = trava?.emUso != null;
+  const coletas = linhas.map((r) => {
+    const c = { ...r, id: Number(r.id), novas: Number(r.novas), votos: Number(r.votos), erros: Number(r.erros) } as ColetaVotacoes;
+    // "rodando" sem trava em uso é de processo que morreu.
+    return c.status === 'rodando' && !rodando ? { ...c, status: 'interrompida' as const } : c;
+  });
+  return { config, coletas, rodando };
+}
+
+export const salvarConfigVotacoes = (config: ConfigVotacoes) => gravarChave('votacoes', config);
+
 // Configurações do site editáveis pelo admin (tabela `parametros`, regras em lib/parametros.mjs).
 const SELECT_PARAMETRO = `SELECT chave, nome, descricao, tipo, valor, padrao, minimo, maximo, unidade FROM parametros`;
 
@@ -466,7 +575,7 @@ export async function marcarParaReanalise(dias: number) {
 // Estatísticas anônimas (tabela estatisticas_diarias). Regras de contagem em lib/estatisticas.mjs.
 
 export type Evento = 'abertura' | 'compartilhamento' | 'previa';
-export type PaginaContada = 'citacao' | 'parlamentar' | 'tema' | 'partido' | 'uf';
+export type PaginaContada = 'citacao' | 'parlamentar' | 'tema' | 'partido' | 'uf' | 'projeto' | 'votacao';
 
 // Soma 1 ao total do dia. Uma linha por (dia, evento, página, alvo, canal); nunca um registro por visita.
 export async function registrarEvento(e: { dia: string; evento: Evento; pagina: PaginaContada; alvo: string; canal: string }) {
@@ -477,8 +586,8 @@ export async function registrarEvento(e: { dia: string; evento: Evento; pagina: 
   );
 }
 
-// O que pode ser contado: citações publicadas e páginas de parlamentar/tema que existem (com citação
-// publicada). Guardado 5 min em memória para não consultar o banco a cada evento.
+// O que pode ser contado: citações publicadas, páginas de parlamentar/tema/partido/UF que existem (com citação
+// publicada) e páginas de projeto acompanhado e das votações dele. Guardado 5 min em memória para não consultar o banco a cada evento.
 let alvos: { quando: number; valor: Promise<Record<PaginaContada, Set<string>>> } | undefined;
 export function alvosPublicados() {
   if (!alvos || Date.now() - alvos.quando > 5 * 60_000) {
@@ -495,9 +604,14 @@ export function alvosPublicados() {
         WHERE c.status = 'publicada'
        UNION SELECT 'tema', t.slug
          FROM citacoes c JOIN citacao_temas ct ON ct.citacao_id = c.id JOIN temas t ON t.id = ct.tema_id
-        WHERE c.status = 'publicada'`,
+        WHERE c.status = 'publicada'
+       UNION SELECT 'projeto', CONCAT(LOWER(p.sigla), '-', p.numero, '-', p.ano) FROM projetos p WHERE p.acompanhar
+       UNION SELECT 'votacao', CONCAT(v.casa, '-', v.id_oficial)
+         FROM votacoes v JOIN projetos p ON p.id = v.projeto_id WHERE p.acompanhar`,
     ).then((linhas) => {
-      const r: Record<PaginaContada, Set<string>> = { citacao: new Set(), parlamentar: new Set(), tema: new Set(), partido: new Set(), uf: new Set() };
+      const r: Record<PaginaContada, Set<string>> = {
+        citacao: new Set(), parlamentar: new Set(), tema: new Set(), partido: new Set(), uf: new Set(), projeto: new Set(), votacao: new Set(),
+      };
       for (const l of linhas) r[l.pagina].add(l.alvo);
       return r;
     });
@@ -516,6 +630,10 @@ export type Painel = {
   temas: { slug: string; total: number; nome: string | null }[];
   partidos: { chave: string; total: number }[];
   ufs: { chave: string; total: number }[];
+  // Projetos: aberturas da página do projeto + das votações dele. Votações: aberturas e compartilhamentos.
+  projetos: { chave: string; total: number; sigla: string | null; numero: number | null; ano: number | null; apelido: string | null }[];
+  votacoes: { chave: string; total: number; compartilhamentos: number; sigla: string | null; numero: number | null; ano: number | null;
+    turno: number | null; aprovada: boolean | null }[];
 };
 
 const somarDias = (dia: string, n: number) => {
@@ -546,7 +664,7 @@ export async function painelEstatisticas(dias: number, hoje: string): Promise<Pa
     [pagina, ...periodo, ...periodo],
   );
 
-  const [totais, serie, canais, citacoes, parlamentares, temas, partidos, ufs] = await Promise.all([
+  const [totais, serie, canais, citacoes, parlamentares, temas, partidos, ufs, projetos, votacoes] = await Promise.all([
     consultar<{ evento: Evento; atual: string | null; anterior: string | null }>(
       `SELECT evento, SUM(CASE WHEN dia >= ? THEN total END) AS atual, SUM(CASE WHEN dia < ? THEN total END) AS anterior
          FROM estatisticas_diarias WHERE dia BETWEEN ? AND ? GROUP BY evento`,
@@ -605,6 +723,32 @@ export async function painelEstatisticas(dias: number, hoje: string): Promise<Pa
     ),
     porGrupo('partido'),
     porGrupo('uf'),
+    consultar<{ chave: string; total: string; sigla: string | null; numero: number | null; ano: number | null; apelido: string | null }>(
+      `SELECT x.chave, SUM(x.total) AS total, p.sigla, p.numero, p.ano, p.apelido
+         FROM (
+           SELECT e.alvo AS chave, e.total FROM estatisticas_diarias e
+            WHERE e.evento = 'abertura' AND e.pagina = 'projeto' AND e.dia BETWEEN ? AND ?
+           UNION ALL
+           SELECT CONCAT(LOWER(p.sigla), '-', p.numero, '-', p.ano), e.total FROM estatisticas_diarias e
+             JOIN votacoes v ON CONCAT(v.casa, '-', v.id_oficial) = e.alvo JOIN projetos p ON p.id = v.projeto_id
+            WHERE e.evento = 'abertura' AND e.pagina = 'votacao' AND e.dia BETWEEN ? AND ?
+         ) x
+         LEFT JOIN projetos p ON CONCAT(LOWER(p.sigla), '-', p.numero, '-', p.ano) = x.chave
+        GROUP BY x.chave, p.sigla, p.numero, p.ano, p.apelido ORDER BY total DESC, x.chave LIMIT 10`,
+      [...periodo, ...periodo],
+    ),
+    consultar<{ chave: string; total: string; compartilhamentos: string; sigla: string | null; numero: number | null; ano: number | null;
+      turno: number | null; aprovada: number | null }>(
+      `SELECT e.alvo AS chave, SUM(CASE WHEN e.evento = 'abertura' THEN e.total ELSE 0 END) AS total,
+              SUM(CASE WHEN e.evento = 'compartilhamento' THEN e.total ELSE 0 END) AS compartilhamentos,
+              p.sigla, p.numero, p.ano, v.turno, v.aprovada
+         FROM estatisticas_diarias e
+         LEFT JOIN votacoes v ON CONCAT(v.casa, '-', v.id_oficial) = e.alvo
+         LEFT JOIN projetos p ON p.id = v.projeto_id
+        WHERE e.pagina = 'votacao' AND e.evento IN ('abertura', 'compartilhamento') AND e.dia BETWEEN ? AND ?
+        GROUP BY e.alvo, p.sigla, p.numero, p.ano, v.turno, v.aprovada ORDER BY SUM(e.total) DESC, e.alvo LIMIT 10`,
+      periodo,
+    ),
   ]);
 
   const vazio = () => ({ atual: 0, anterior: 0 });
@@ -634,6 +778,9 @@ export async function painelEstatisticas(dias: number, hoje: string): Promise<Pa
     temas: temas.map((l) => ({ ...l, total: Number(l.total) })),
     partidos: partidos.map((l) => ({ ...l, total: Number(l.total) })),
     ufs: ufs.map((l) => ({ ...l, total: Number(l.total) })),
+    projetos: projetos.map((l) => ({ ...l, total: Number(l.total) })),
+    votacoes: votacoes.map((l) => ({ ...l, total: Number(l.total), compartilhamentos: Number(l.compartilhamentos),
+      aprovada: l.aprovada == null ? null : Boolean(l.aprovada) })),
   };
 }
 
@@ -771,15 +918,22 @@ export async function salvarPrecoIa(motor: string, modelo: string, preco: { entr
 }
 
 // ---------- Reset geral (painel → Configurações) ----------
-// Apaga o que o robô e o site produziram (falas, citações, fila, execuções, uso da IA, estatísticas).
-// Ficam os cadastros (`parlamentares`, `temas`) e as configurações: `configuracoes`
+// Apaga o que o robô e o site produziram (falas, citações, fila, execuções, uso da IA, estatísticas,
+// votações coletadas e resultados). Ficam os cadastros (`parlamentares`, `temas`, `projetos` com
+// `projeto_temas`: acompanhar, apelido e resumo são do admin) e as configurações: `configuracoes`
 // (robô), `parametros` (tela de configurações) e `precos_ia` (preços manuais da IA).
 // Ordem: filhas antes das mães (as chaves estrangeiras ficam desligadas só nesta conexão).
 export const TABELAS_RESET = [
+  { tabela: 'resultados', rotulo: 'Resultados de votação (fila e publicados)' },
+  { tabela: 'orientacoes', rotulo: 'Orientações de bancada' },
+  { tabela: 'votos', rotulo: 'Votos dos parlamentares' },
+  { tabela: 'votacoes', rotulo: 'Votações coletadas' },
+  { tabela: 'coletas_votacoes', rotulo: 'Histórico da coleta de votações' },
   { tabela: 'estatisticas_diarias', rotulo: 'Estatísticas' },
   { tabela: 'publicacoes', rotulo: 'Publicações em redes' },
   { tabela: 'uso_ia', rotulo: 'Uso e custo da IA' },
   { tabela: 'citacao_temas', rotulo: 'Temas das citações' },
+  { tabela: 'citacao_projetos', rotulo: 'Projetos das citações' },
   { tabela: 'citacoes', rotulo: 'Citações (fila e publicadas)' },
   { tabela: 'falas', rotulo: 'Falas coletadas' },
   { tabela: 'execucoes', rotulo: 'Histórico do robô' },
@@ -792,18 +946,27 @@ export async function contarParaReset() {
   return TABELAS_RESET.map((t) => ({ ...t, n: n.get(t.tabela) ?? 0 }));
 }
 
-/** Devolve 'ocupado' se o robô estiver rodando (mesma trava da execução); senão apaga e devolve 'ok'. */
+/**
+ * Devolve 'ocupado' se o robô ou a coleta de votações estiver rodando (as mesmas travas delas);
+ * senão apaga e devolve 'ok'.
+ */
 export async function resetarBanco(): Promise<'ok' | 'ocupado'> {
   const con = await banco().getConnection();
   try {
     const [[{ ok }]] = await con.query<RowDataPacket[]>("SELECT GET_LOCK('tribuna_execucao', 0) AS ok");
     if (ok !== 1) return 'ocupado';
+    const [[{ ok: okVotacoes }]] = await con.query<RowDataPacket[]>("SELECT GET_LOCK('tribuna_votacoes', 0) AS ok");
+    if (okVotacoes !== 1) {
+      await con.query("SELECT RELEASE_LOCK('tribuna_execucao')").catch(() => {});
+      return 'ocupado';
+    }
     try {
       await con.query('SET FOREIGN_KEY_CHECKS = 0');
       // TRUNCATE também zera os AUTO_INCREMENT: os ids recomeçam do 1.
       for (const { tabela } of TABELAS_RESET) await con.query(`TRUNCATE TABLE ${tabela}`);
     } finally {
       await con.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+      await con.query("SELECT RELEASE_LOCK('tribuna_votacoes')").catch(() => {});
       await con.query("SELECT RELEASE_LOCK('tribuna_execucao')").catch(() => {});
     }
     return 'ok';
@@ -811,3 +974,448 @@ export async function resetarBanco(): Promise<'ok' | 'ocupado'> {
     con.release();
   }
 }
+
+// ---------- Projetos e resultados (painel /admin/projetos) ----------
+
+export type TipoVotacao = 'principal' | 'destaque' | 'procedimento' | 'redacao_final' | 'a_classificar';
+export const TIPOS_VOTACAO: Record<TipoVotacao, string> = {
+  principal: 'Principal',
+  destaque: 'Destaque ou emenda',
+  procedimento: 'Procedimento',
+  redacao_final: 'Redação final',
+  a_classificar: 'A classificar',
+};
+
+export type ProjetoAdmin = {
+  id: number; sigla: string; numero: number; ano: number; apelido: string | null; acompanhar: boolean;
+  votacoes: number; revisar: number; ultima: string | null; naPautaHoje: boolean;
+  situacaoCamara: string | null; situacaoSenado: string | null; temaSugerido: boolean; classificado: boolean;
+};
+
+export type FiltroProjetos = 'acompanhados' | 'descobertos' | 'revisar' | 'pauta';
+
+/** Projetos descobertos pela coleta, com o número de votações. `q`: "PL 6155", "6155/2026" ou parte do apelido. */
+export async function carregarProjetosAdmin(filtro: FiltroProjetos, q = '') {
+  const onde: string[] = [];
+  const valores: unknown[] = [];
+  if (filtro === 'acompanhados') onde.push('p.acompanhar');
+  if (filtro === 'descobertos') onde.push('NOT p.acompanhar');
+  if (filtro === 'pauta') onde.push('p.na_pauta_em = ?'), valores.push(diaHoje());
+  const busca = q.trim().match(/^([a-z]{2,4})?\s*(\d+)(?:\s*\/\s*(\d{4}))?$/i);
+  if (busca) {
+    if (busca[1]) onde.push('p.sigla = ?'), valores.push(busca[1].toUpperCase());
+    onde.push('p.numero = ?'), valores.push(Number(busca[2]));
+    if (busca[3]) onde.push('p.ano = ?'), valores.push(Number(busca[3]));
+  } else if (q.trim()) {
+    onde.push('(p.apelido LIKE ? OR p.ementa LIKE ?)'), valores.push(`%${q.trim()}%`, `%${q.trim()}%`);
+  }
+  const linhas = await consultar<Record<string, unknown>>(
+    `SELECT p.id, p.sigla, p.numero, p.ano, p.apelido, p.acompanhar, p.situacao_camara, p.situacao_senado,
+            DATE_FORMAT(p.na_pauta_em, '%Y-%m-%d') AS pauta, p.ia_tema_novo IS NOT NULL AS temaSugerido,
+            p.classificado_em IS NOT NULL AS classificado,
+            COUNT(v.id) AS votacoes, COALESCE(SUM(v.revisar), 0) AS revisar,
+            DATE_FORMAT(MAX(v.data_hora), '%Y-%m-%dT%H:%i') AS ultima
+       FROM projetos p LEFT JOIN votacoes v ON v.projeto_id = p.id
+      ${onde.length ? `WHERE ${onde.join(' AND ')}` : ''}
+      GROUP BY p.id
+      ${filtro === 'revisar' ? 'HAVING revisar > 0' : ''}
+      ORDER BY p.acompanhar DESC, ultima IS NULL, ultima DESC, p.id DESC
+      LIMIT 200`,
+    valores,
+  );
+  const hoje = diaHoje();
+  return linhas.map((r): ProjetoAdmin => ({
+    id: Number(r.id), sigla: String(r.sigla), numero: Number(r.numero), ano: Number(r.ano),
+    apelido: (r.apelido as string) ?? null, acompanhar: Boolean(r.acompanhar),
+    votacoes: Number(r.votacoes), revisar: Number(r.revisar), ultima: (r.ultima as string) ?? null,
+    naPautaHoje: r.pauta === hoje, situacaoCamara: (r.situacao_camara as string) ?? null, situacaoSenado: (r.situacao_senado as string) ?? null,
+    temaSugerido: Boolean(Number(r.temaSugerido)), classificado: Boolean(Number(r.classificado)),
+  }));
+}
+
+const diaHoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+
+export type VotacaoAdmin = {
+  id: number; casa: 'camara' | 'senado'; idOficial: string; dataHora: string; descricao: string; tipo: TipoVotacao;
+  tipoPeloAdmin: boolean; revisar: boolean; turno: number | null; nominal: boolean; aprovada: boolean | null;
+  sim: number; nao: number; abstencao: number; resultado: 'pendente' | 'publicada' | 'descartada' | null;
+};
+
+export async function carregarProjetoAdmin(id: number) {
+  const [p] = await consultar<Record<string, unknown>>(
+    `SELECT id, sigla, numero, ano, apelido, ementa, resumo, autoria, casa_origem AS casaOrigem, acompanhar,
+            situacao_camara AS situacaoCamara, situacao_senado AS situacaoSenado, id_camara AS idCamara, id_senado AS idSenado,
+            ia_temas, ia_tema_novo, ia_motivo, ia_motor, DATE_FORMAT(classificado_em, '%Y-%m-%dT%H:%i') AS classificadoEm
+       FROM projetos WHERE id = ?`, [id]);
+  if (!p) return null;
+  const temas = await consultar<{ tema_slug: string }>('SELECT tema_slug FROM projeto_temas WHERE projeto_id = ?', [id]);
+  const votacoes = await consultar<Record<string, unknown>>(
+    `SELECT v.id, v.casa, v.id_oficial, DATE_FORMAT(v.data_hora, '%Y-%m-%dT%H:%i') AS dataHora, v.descricao, v.tipo,
+            v.tipo_pelo_admin, v.revisar, v.turno, v.nominal, v.aprovada, v.sim, v.nao, v.abstencao, r.status AS resultado
+       FROM votacoes v LEFT JOIN resultados r ON r.votacao_id = v.id
+      WHERE v.projeto_id = ? ORDER BY v.data_hora DESC, v.id DESC`, [id]);
+  return {
+    projeto: {
+      id: Number(p.id), sigla: String(p.sigla), numero: Number(p.numero), ano: Number(p.ano),
+      apelido: (p.apelido as string) ?? '', ementa: (p.ementa as string) ?? '', resumo: (p.resumo as string) ?? '',
+      autoria: (p.autoria as string) ?? '', casaOrigem: (p.casaOrigem as string) ?? null, acompanhar: Boolean(p.acompanhar),
+      situacaoCamara: (p.situacaoCamara as string) ?? null, situacaoSenado: (p.situacaoSenado as string) ?? null,
+      idCamara: p.idCamara == null ? null : Number(p.idCamara), idSenado: p.idSenado == null ? null : Number(p.idSenado),
+    },
+    temas: temas.map((t) => t.tema_slug),
+    ia: p.classificadoEm ? {
+      temas: json<string[]>(p.ia_temas, []), temaNovo: json<TemaNovoSugerido | null>(p.ia_tema_novo, null),
+      motivo: (p.ia_motivo as string) ?? '', motor: (p.ia_motor as string) ?? '', em: String(p.classificadoEm),
+    } : null,
+    votacoes: votacoes.map((v): VotacaoAdmin => ({
+      id: Number(v.id), casa: v.casa as VotacaoAdmin['casa'], idOficial: String(v.id_oficial), dataHora: String(v.dataHora),
+      descricao: String(v.descricao), tipo: v.tipo as TipoVotacao, tipoPeloAdmin: Boolean(v.tipo_pelo_admin),
+      revisar: Boolean(v.revisar), turno: v.turno == null ? null : Number(v.turno), nominal: Boolean(v.nominal),
+      aprovada: v.aprovada == null ? null : Boolean(v.aprovada), sim: Number(v.sim), nao: Number(v.nao),
+      abstencao: Number(v.abstencao), resultado: (v.resultado as VotacaoAdmin['resultado']) ?? null,
+    })),
+  };
+}
+
+/**
+ * Resultado pendente para cada votação principal com resultado do projeto, se ele é acompanhado e ela
+ * ainda não tem resultado (nunca recria um descartado). Título sem IA, como na coleta.
+ */
+async function criarResultadosDoProjeto(projetoId: number) {
+  const { tituloResultado } = await import('@/scripts/votacoes.mjs');
+  const linhas = await consultar<Record<string, unknown>>(
+    `SELECT v.id, v.casa, v.aprovada, v.turno, p.sigla, p.numero, p.ano, p.apelido
+       FROM votacoes v JOIN projetos p ON p.id = v.projeto_id
+      WHERE p.id = ? AND p.acompanhar AND v.tipo = 'principal' AND v.aprovada IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM resultados r WHERE r.votacao_id = v.id)`, [projetoId]);
+  for (const v of linhas) {
+    const titulo = tituloResultado({
+      casa: v.casa as 'camara' | 'senado', aprovada: Boolean(v.aprovada), sigla: String(v.sigla), numero: Number(v.numero),
+      ano: Number(v.ano), apelido: (v.apelido as string) || null, turno: v.turno == null ? null : Number(v.turno),
+    });
+    await executar('INSERT IGNORE INTO resultados (votacao_id, titulo) VALUES (?, ?)', [v.id, titulo]);
+  }
+  return linhas.length;
+}
+
+export type TemaNovoSugerido = { nome: string; slug: string; descricao: string; palavrasChave: string[] };
+
+/**
+ * Salva o projeto. `temaNovo` (sugestão da IA, como o admin deixou): `null` recusa a sugestão; com o projeto
+ * acompanhado, cria o tema ativo (ou usa o que já tiver o mesmo slug) e liga ao projeto; sem acompanhar, só guarda
+ * a edição. `undefined`: não havia sugestão. Devolve o slug do tema criado, se criou.
+ */
+export async function salvarProjeto(id: number, d: {
+  acompanhar: boolean; apelido: string; resumo: string; temas: string[]; temaNovo?: TemaNovoSugerido | null;
+}) {
+  await executar('UPDATE projetos SET acompanhar = ?, apelido = ?, resumo = ? WHERE id = ?',
+    [d.acompanhar, d.apelido || null, d.resumo || null, id]);
+  const temas = [...d.temas];
+  let criado: string | null = null;
+  if (d.temaNovo === null) await executar('UPDATE projetos SET ia_tema_novo = NULL WHERE id = ?', [id]);
+  else if (d.temaNovo && !d.acompanhar) {
+    await executar('UPDATE projetos SET ia_tema_novo = ? WHERE id = ?', [JSON.stringify(d.temaNovo), id]);
+  } else if (d.temaNovo) {
+    const t = d.temaNovo;
+    const [existe] = await consultar<{ ativo: number }>('SELECT ativo FROM temas WHERE slug = ?', [t.slug]);
+    if (!existe) {
+      await executar(
+        "INSERT INTO temas (slug, nome, tipo, descricao, palavras_chave, ativo) VALUES (?, ?, 'tema', ?, ?, TRUE)",
+        [t.slug, t.nome, t.descricao || null, JSON.stringify(t.palavrasChave)]);
+      criado = t.slug;
+    }
+    temas.push(t.slug);
+    await executar('UPDATE projetos SET ia_tema_novo = NULL WHERE id = ?', [id]);
+  }
+  await executar('DELETE FROM projeto_temas WHERE projeto_id = ?', [id]);
+  const ativos = new Set((await consultar<{ slug: string }>('SELECT slug FROM temas WHERE ativo')).map((t) => t.slug));
+  for (const slug of new Set(temas.filter((s) => ativos.has(s)))) {
+    await executar('INSERT IGNORE INTO projeto_temas (projeto_id, tema_slug) VALUES (?, ?)', [id, slug]);
+  }
+  await criarResultadosDoProjeto(id);
+  if (d.acompanhar) await ligarCitacoesPorTexto(id);
+  return { criado };
+}
+
+/**
+ * Liga ao projeto as citações (pendentes e publicadas) que citam o número ou o apelido dele no trecho ou no
+ * parágrafo. Só acrescenta (origem 'texto'); nunca tira um vínculo. Devolve quantas ligou.
+ */
+export async function ligarCitacoesPorTexto(projetoId: number) {
+  const [p] = await consultar<{ sigla: string; numero: number; ano: number; apelido: string | null }>(
+    'SELECT sigla, numero, ano, apelido FROM projetos WHERE id = ?', [projetoId]);
+  if (!p) return 0;
+  const ref = { sigla: p.sigla, numero: Number(p.numero), ano: Number(p.ano), apelido: p.apelido };
+  const citacoes = await consultar<{ id: string; trecho: string; contexto: string }>(
+    `SELECT id, trecho, contexto FROM citacoes WHERE status <> 'descartada'
+        AND id NOT IN (SELECT citacao_id FROM citacao_projetos WHERE projeto_id = ?)`, [projetoId]);
+  let n = 0;
+  for (const c of citacoes.filter((x) => mencionaProjeto(`${x.trecho}
+${x.contexto}`, ref))) {
+    await executar("INSERT IGNORE INTO citacao_projetos (citacao_id, projeto_id, origem) VALUES (?, ?, 'texto')", [c.id, projetoId]);
+    n++;
+  }
+  return n;
+}
+
+/**
+ * O admin corrige o tipo: vale sobre a regra e a coleta não desfaz. Tipo sem votos apaga os votos e orientações
+ * guardados; `buscarVotos` diz se falta buscar na Casa os de uma nominal que passou a guardá-los.
+ */
+export async function corrigirTipoVotacao(votacaoId: number, tipo: TipoVotacao) {
+  await executar('UPDATE votacoes SET tipo = ?, tipo_pelo_admin = TRUE, revisar = FALSE WHERE id = ?', [tipo, votacaoId]);
+  if (!guardaVotos(tipo)) {
+    await executar('DELETE FROM votos WHERE votacao_id = ?', [votacaoId]);
+    await executar('DELETE FROM orientacoes WHERE votacao_id = ?', [votacaoId]);
+  }
+  const [v] = await consultar<{ projeto_id: number | null; nominal: number; votos: number }>(
+    'SELECT projeto_id, nominal, (SELECT COUNT(*) FROM votos WHERE votacao_id = ?) AS votos FROM votacoes WHERE id = ?',
+    [votacaoId, votacaoId]);
+  if (v?.projeto_id) await criarResultadosDoProjeto(v.projeto_id);
+  return { projetoId: v?.projeto_id ?? null, buscarVotos: Boolean(v && guardaVotos(tipo) && v.nominal && Number(v.votos) === 0) };
+}
+
+export type StatusResultado = 'pendente' | 'publicada' | 'descartada';
+export type ResultadoAdmin = {
+  id: number; status: StatusResultado; titulo: string; votacaoId: number; casa: 'camara' | 'senado'; dataHora: string;
+  descricao: string; aprovada: boolean | null; sim: number; nao: number; abstencao: number; quorum: number | null;
+  projetoId: number; sigla: string; numero: number; ano: number; apelido: string | null;
+};
+
+export async function carregarResultadosAdmin(status: StatusResultado) {
+  const linhas = await consultar<Record<string, unknown>>(
+    `SELECT r.id, r.status, r.titulo, v.id AS votacaoId, v.casa, DATE_FORMAT(v.data_hora, '%Y-%m-%dT%H:%i') AS dataHora,
+            v.descricao, v.aprovada, v.sim, v.nao, v.abstencao, v.quorum,
+            p.id AS projetoId, p.sigla, p.numero, p.ano, p.apelido
+       FROM resultados r JOIN votacoes v ON v.id = r.votacao_id JOIN projetos p ON p.id = v.projeto_id
+      WHERE r.status = ? ORDER BY v.data_hora DESC LIMIT 100`, [status]);
+  const contagens = await consultar<{ status: StatusResultado; n: number }>('SELECT status, COUNT(*) AS n FROM resultados GROUP BY status');
+  return {
+    resultados: linhas.map((r): ResultadoAdmin => ({
+      id: Number(r.id), status: r.status as StatusResultado, titulo: String(r.titulo), votacaoId: Number(r.votacaoId),
+      casa: r.casa as ResultadoAdmin['casa'], dataHora: String(r.dataHora), descricao: String(r.descricao),
+      aprovada: r.aprovada == null ? null : Boolean(r.aprovada), sim: Number(r.sim), nao: Number(r.nao),
+      abstencao: Number(r.abstencao), quorum: r.quorum == null ? null : Number(r.quorum), projetoId: Number(r.projetoId),
+      sigla: String(r.sigla), numero: Number(r.numero), ano: Number(r.ano), apelido: (r.apelido as string) ?? null,
+    })),
+    contagem: Object.fromEntries(contagens.map((c) => [c.status, Number(c.n)])) as Partial<Record<StatusResultado, number>>,
+  };
+}
+
+export async function contarResultadosPendentes() {
+  const [linha] = await consultar<{ n: number }>(`SELECT COUNT(*) AS n FROM resultados WHERE status = 'pendente'`);
+  return Number(linha?.n ?? 0);
+}
+
+/** Publicar, descartar, voltar para pendente (retirar do feed) ou só trocar o título. Placar nunca muda aqui. */
+export async function decidirResultado(id: number, status: StatusResultado, titulo?: string) {
+  const t = titulo?.trim();
+  await executar(
+    `UPDATE resultados SET status = ?, titulo = COALESCE(?, titulo),
+            publicado_em = CASE WHEN ? = 'publicada' THEN COALESCE(publicado_em, NOW()) ELSE NULL END
+      WHERE id = ?`,
+    [status, t ? t.slice(0, 300) : null, status, id],
+  );
+}
+
+// ---------- Projetos e votações (páginas públicas) ----------
+
+export type Casa = 'camara' | 'senado';
+export type VotoNormalizado = 'sim' | 'nao' | 'abstencao' | 'obstrucao' | 'ausente' | 'outro';
+
+export type VotacaoPublica = {
+  id: number; casa: Casa; idOficial: string; dataHora: string; descricao: string; tipo: TipoVotacao; turno: number | null;
+  nominal: boolean; secreta: boolean; aprovada: boolean | null; sim: number; nao: number; abstencao: number;
+  obstrucao: number; outros: number; ausentes: number; quorum: number | null; linkOficial: string | null;
+  comVotos: boolean; // nominal de tipo que guarda o voto de cada um (TIPOS_COM_VOTOS): tem explorador
+};
+
+export type ProjetoPublico = {
+  id: number; sigla: string; numero: number; ano: number; apelido: string | null; ementa: string | null;
+  resumo: string | null; autoria: string | null; casaOrigem: Casa | null; situacaoCamara: string | null;
+  situacaoSenado: string | null; urlTeor: string | null; apresentadoEm: string | null; idCamara: number | null;
+  idSenado: number | null; naPautaHoje: boolean; temas: string[];
+};
+
+const COM_VOTOS_SQL = TIPOS_COM_VOTOS.map((t) => `'${t}'`).join(', ');
+
+const SELECT_VOTACAO = `
+  SELECT v.id, v.casa, v.id_oficial AS idOficial, DATE_FORMAT(v.data_hora, '%Y-%m-%dT%H:%i') AS dataHora, v.descricao,
+         v.tipo, v.turno, v.nominal, v.secreta, v.aprovada, v.sim, v.nao, v.abstencao, v.obstrucao, v.outros, v.ausentes,
+         v.quorum, v.link_oficial AS linkOficial, v.projeto_id AS projetoId,
+         (v.nominal AND v.tipo IN (${COM_VOTOS_SQL})) AS comVotos
+    FROM votacoes v`;
+
+const paraVotacao = (r: Record<string, unknown>): VotacaoPublica => ({
+  id: Number(r.id), casa: r.casa as Casa, idOficial: String(r.idOficial), dataHora: String(r.dataHora),
+  descricao: String(r.descricao), tipo: r.tipo as TipoVotacao, turno: r.turno == null ? null : Number(r.turno),
+  nominal: Boolean(r.nominal), secreta: Boolean(r.secreta), aprovada: r.aprovada == null ? null : Boolean(r.aprovada),
+  sim: Number(r.sim), nao: Number(r.nao), abstencao: Number(r.abstencao), obstrucao: Number(r.obstrucao),
+  outros: Number(r.outros), ausentes: Number(r.ausentes), quorum: r.quorum == null ? null : Number(r.quorum),
+  linkOficial: (r.linkOficial as string) ?? null, comVotos: Boolean(Number(r.comVotos)),
+});
+
+const SELECT_PROJETO = `
+  SELECT p.id, p.sigla, p.numero, p.ano, p.apelido, p.ementa, p.resumo, p.autoria, p.casa_origem AS casaOrigem,
+         p.situacao_camara AS situacaoCamara, p.situacao_senado AS situacaoSenado, p.url_teor AS urlTeor,
+         DATE_FORMAT(p.apresentado_em, '%Y-%m-%d') AS apresentadoEm, p.id_camara AS idCamara, p.id_senado AS idSenado,
+         DATE_FORMAT(p.na_pauta_em, '%Y-%m-%d') AS pauta,
+         (SELECT JSON_ARRAYAGG(pt.tema_slug) FROM projeto_temas pt WHERE pt.projeto_id = p.id) AS temas
+    FROM projetos p`;
+
+const paraProjeto = (r: Record<string, unknown>): ProjetoPublico => ({
+  id: Number(r.id), sigla: String(r.sigla), numero: Number(r.numero), ano: Number(r.ano),
+  apelido: (r.apelido as string) || null, ementa: (r.ementa as string) || null, resumo: (r.resumo as string) || null,
+  autoria: (r.autoria as string) || null, casaOrigem: (r.casaOrigem as Casa) ?? null,
+  situacaoCamara: (r.situacaoCamara as string) || null, situacaoSenado: (r.situacaoSenado as string) || null,
+  urlTeor: (r.urlTeor as string) || null, apresentadoEm: (r.apresentadoEm as string) || null,
+  idCamara: r.idCamara == null ? null : Number(r.idCamara), idSenado: r.idSenado == null ? null : Number(r.idSenado),
+  naPautaHoje: r.pauta === diaHoje(), temas: json<string[]>(r.temas, []),
+});
+
+/** Projeto acompanhado com todas as votações (mais recentes primeiro). null se não existe ou não é acompanhado. */
+export const buscarProjeto = cache(async (sigla: string, numero: number, ano: number) => {
+  const [r] = await consultar<Record<string, unknown>>(
+    `${SELECT_PROJETO} WHERE p.acompanhar AND p.sigla = ? AND p.numero = ? AND p.ano = ?`, [sigla, numero, ano]);
+  if (!r) return null;
+  const votacoes = await consultar<Record<string, unknown>>(
+    `${SELECT_VOTACAO} WHERE v.projeto_id = ? ORDER BY v.data_hora DESC, v.id DESC`, [r.id]);
+  return { projeto: paraProjeto(r), votacoes: votacoes.map(paraVotacao) };
+});
+
+export type ProjetoNaLista = ProjetoPublico & { ultima: VotacaoPublica | null };
+
+/** Projetos acompanhados, cada um com a última votação principal (de qualquer Casa). */
+export const carregarProjetosPublicos = cache(async (): Promise<ProjetoNaLista[]> => {
+  const projetos = (await consultar<Record<string, unknown>>(`${SELECT_PROJETO} WHERE p.acompanhar`)).map(paraProjeto);
+  if (!projetos.length) return [];
+  const ultimas = await consultar<Record<string, unknown>>(
+    `${SELECT_VOTACAO}
+      WHERE v.tipo = 'principal' AND v.projeto_id IN (?)
+        AND v.id = (SELECT v2.id FROM votacoes v2 WHERE v2.projeto_id = v.projeto_id AND v2.tipo = 'principal'
+                     ORDER BY v2.data_hora DESC, v2.id DESC LIMIT 1)`,
+    [projetos.map((p) => p.id)]);
+  const porProjeto = new Map(ultimas.map((u) => [Number(u.projetoId), paraVotacao(u)]));
+  return projetos
+    .map((p) => ({ ...p, ultima: porProjeto.get(p.id) ?? null }))
+    .sort((a, b) => (b.ultima?.dataHora ?? b.apresentadoEm ?? '').localeCompare(a.ultima?.dataHora ?? a.apresentadoEm ?? ''));
+});
+
+export type VotoCompacto = [nome: string, partido: string, uf: string, voto: VotoNormalizado, oficial: string, id: number];
+
+/** Uma votação de projeto acompanhado, com os votos compactos, as orientações e quem tem perfil no Tribuna
+ * (perfil só existe com citação publicada). */
+export async function buscarVotacao(sigla: string, numero: number, ano: number, casa: Casa, idOficial: string) {
+  const dados = await buscarProjeto(sigla, numero, ano);
+  const votacao = dados?.votacoes.find((v) => v.casa === casa && v.idOficial === idOficial);
+  if (!dados || !votacao) return null;
+  const [votos, orientacoes, perfis] = await Promise.all([
+    consultar<Record<string, unknown>>(
+      'SELECT nome, partido, uf, voto, voto_oficial, parlamentar_id FROM votos WHERE votacao_id = ? ORDER BY nome', [votacao.id]),
+    consultar<Record<string, unknown>>('SELECT bancada, orientacao, partidos FROM orientacoes WHERE votacao_id = ?', [votacao.id]),
+    consultar<{ id: string }>(
+      `SELECT CAST(p.id_oficial AS CHAR) AS id FROM parlamentares p JOIN votos v ON v.parlamentar_id = p.id_oficial AND v.casa = p.casa
+        WHERE v.votacao_id = ? AND EXISTS (SELECT 1 FROM falas f JOIN citacoes c ON c.fala_id = f.id
+                                             WHERE f.parlamentar_id = p.id AND c.status = 'publicada')`, [votacao.id]),
+  ]);
+  return {
+    ...dados,
+    votacao,
+    votos: votos.map((v): VotoCompacto => [String(v.nome), String(v.partido), String(v.uf), v.voto as VotoNormalizado, String(v.voto_oficial), Number(v.parlamentar_id)]),
+    orientacoes: orientacoes.map((o) => ({ bancada: String(o.bancada), orientacao: String(o.orientacao), partidos: json<string[]>(o.partidos, []) })),
+    perfis: perfis.map((p) => Number(p.id)),
+  };
+}
+
+/** Projetos acompanhados ligados a um tema (página do tema). */
+export async function projetosDoTema(slug: string) {
+  return (await carregarProjetosPublicos()).filter((p) => p.temas.includes(slug));
+}
+
+export type VotoDoParlamentar = {
+  votacao: VotacaoPublica; projeto: { sigla: string; numero: number; ano: number; apelido: string | null };
+  voto: VotoNormalizado; oficial: string; partido: string; orientacao: string | null;
+};
+
+/** Votos do parlamentar nas votações principais de projetos acompanhados (aba Votos do perfil). */
+export async function votosDoParlamentar(casa: Casa, idOficial: number): Promise<VotoDoParlamentar[]> {
+  const linhas = await consultar<Record<string, unknown>>(
+    `${SELECT_VOTACAO.replace('FROM votacoes v', '')}, vo.voto, vo.voto_oficial AS oficial, vo.partido AS partidoVoto,
+            p.sigla, p.numero, p.ano, p.apelido,
+            (SELECT o.orientacao FROM orientacoes o WHERE o.votacao_id = v.id
+               AND (o.bancada = vo.partido OR JSON_CONTAINS(o.partidos, JSON_QUOTE(vo.partido)))
+             ORDER BY o.bancada = vo.partido DESC LIMIT 1) AS orientacao
+       FROM votos vo JOIN votacoes v ON v.id = vo.votacao_id JOIN projetos p ON p.id = v.projeto_id
+      WHERE vo.casa = ? AND vo.parlamentar_id = ? AND p.acompanhar AND v.tipo = 'principal'
+      ORDER BY v.data_hora DESC LIMIT 200`, [casa, idOficial]);
+  return linhas.map((r) => ({
+    votacao: paraVotacao(r),
+    projeto: { sigla: String(r.sigla), numero: Number(r.numero), ano: Number(r.ano), apelido: (r.apelido as string) || null },
+    voto: r.voto as VotoNormalizado, oficial: String(r.oficial), partido: String(r.partidoVoto),
+    orientacao: (r.orientacao as string) ?? null,
+  }));
+}
+
+export type PartidoNoResultado = { partido: string; n: number; sim: number; nao: number; outros: number };
+export type ResultadoPublico = {
+  id: number; titulo: string; data: string; votacao: VotacaoPublica;
+  projeto: { sigla: string; numero: number; ano: number; apelido: string | null; resumo: string | null };
+  partidos: PartidoNoResultado[]; // as 3 maiores bancadas na votação
+};
+
+// Resultados publicados de projetos acompanhados (sem página, sem cartão), da votação mais recente para a
+// mais antiga. `data` = data e hora da votação, a mesma régua das citações no feed.
+export const carregarResultadosPublicados = cache(async (): Promise<ResultadoPublico[]> => {
+  const linhas = await consultar<Record<string, unknown>>(
+    `${SELECT_VOTACAO.replace('FROM votacoes v', '')}, r.id AS resultadoId, r.titulo, p.sigla, p.numero, p.ano, p.apelido, p.resumo
+       FROM resultados r JOIN votacoes v ON v.id = r.votacao_id JOIN projetos p ON p.id = v.projeto_id
+      WHERE r.status = 'publicada' AND p.acompanhar
+      ORDER BY v.data_hora DESC, v.id DESC`);
+  if (!linhas.length) return [];
+  const bancadas = await consultar<{ votacao: number; partido: string; n: string; sim: string; nao: string }>(
+    `SELECT votacao_id AS votacao, partido, COUNT(*) AS n, SUM(voto = 'sim') AS sim, SUM(voto = 'nao') AS nao
+       FROM votos WHERE votacao_id IN (?) GROUP BY votacao_id, partido`, [linhas.map((l) => l.id)]);
+  return linhas.map((r) => ({
+    id: Number(r.resultadoId), titulo: String(r.titulo), data: String(r.dataHora), votacao: paraVotacao(r),
+    projeto: { sigla: String(r.sigla), numero: Number(r.numero), ano: Number(r.ano),
+      apelido: (r.apelido as string) || null, resumo: (r.resumo as string) || null },
+    partidos: bancadas.filter((b) => b.votacao === Number(r.id))
+      .map((b) => ({ partido: b.partido, n: Number(b.n), sim: Number(b.sim), nao: Number(b.nao), outros: Number(b.n) - Number(b.sim) - Number(b.nao) }))
+      .sort((a, b) => b.n - a.n || a.partido.localeCompare(b.partido)).slice(0, 3),
+  }));
+});
+
+/** Sitemap: projetos acompanhados e as votações nominais deles (AAAA-MM-DD da votação). */
+export async function mapaDosProjetos() {
+  const linhas = await consultar<{ sigla: string; numero: number; ano: number; apresentado: string | null;
+    casa: Casa | null; idOficial: string | null; dia: string | null }>(
+    `SELECT p.sigla, p.numero, p.ano, DATE_FORMAT(p.apresentado_em, '%Y-%m-%d') AS apresentado,
+            v.casa, v.id_oficial AS idOficial, DATE_FORMAT(v.data_hora, '%Y-%m-%d') AS dia
+       FROM projetos p LEFT JOIN votacoes v ON v.projeto_id = p.id AND v.nominal AND v.tipo IN (${COM_VOTOS_SQL})
+      WHERE p.acompanhar ORDER BY p.id, v.data_hora DESC`);
+  const projetos = new Map<string, { ref: { sigla: string; numero: number; ano: number }; data: string | null;
+    votacoes: { casa: Casa; idOficial: string; dia: string }[] }>();
+  for (const l of linhas) {
+    const chave = `${l.sigla}-${l.numero}-${l.ano}`;
+    const p = projetos.get(chave) ?? { ref: { sigla: l.sigla, numero: Number(l.numero), ano: Number(l.ano) }, data: l.apresentado, votacoes: [] };
+    if (l.casa && l.idOficial && l.dia) {
+      p.votacoes.push({ casa: l.casa, idOficial: String(l.idOficial), dia: l.dia });
+      if (!p.data || l.dia > p.data) p.data = l.dia;
+    }
+    projetos.set(chave, p);
+  }
+  return [...projetos.values()];
+}
+
+/** Título do resultado da votação, se o admin publicou (a imagem usa o título revisado). */
+export async function tituloPublicado(votacaoId: number) {
+  const [r] = await consultar<{ titulo: string }>(
+    "SELECT titulo FROM resultados WHERE votacao_id = ? AND status = 'publicada'", [votacaoId]);
+  return r?.titulo ?? null;
+}
+
+/** Feed da home: citações publicadas e resultados publicados (regras de mistura em lib/feed.mjs). */
+export const carregarFeed = cache(async () => {
+  const [{ citacoes, temas }, resultados] = await Promise.all([carregar(), carregarResultadosPublicados()]);
+  return { citacoes, temas, resultados };
+});

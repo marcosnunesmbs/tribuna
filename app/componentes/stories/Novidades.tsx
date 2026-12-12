@@ -5,6 +5,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { agrupar, separar } from '@/lib/vistos.mjs';
 import { Avatar } from '../Avatar';
+import { RolagemLateral } from '../RolagemLateral';
 import { useVistos } from '../vistos';
 import { type Grupo, Leitor } from './Leitor';
 import type { Story } from './tipos';
@@ -57,7 +58,7 @@ export function Novidades({ stories, dias }: { stories: Story[]; dias: number })
   return (
     <section id="novidades" tabIndex={-1} aria-label="Novidades" className="outline-none">
       {grupos.length > 0 ? (
-        <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 pt-1 [scrollbar-width:none]">
+        <RolagemLateral como="ul" externa="-mx-4" className="flex gap-3 px-4 pb-1 pt-1">
           {grupos.map((g, i) => (
             <li key={g.chave} className="shrink-0">
               <button
@@ -78,7 +79,7 @@ export function Novidades({ stories, dias }: { stories: Story[]; dias: number })
               </button>
             </li>
           ))}
-        </ul>
+        </RolagemLateral>
       ) : (
         <p className="flex items-center gap-2 text-sm text-base-content/70">
           <svg viewBox="0 0 24 24" className="size-4 text-primary" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

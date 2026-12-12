@@ -7,6 +7,7 @@ import { condicaoElegiveis } from './avulsa.mjs';
 import { conferirResposta, escolherTrecho, idCitacao, montarPrompt } from './extrair.mjs';
 import { formatarUsd } from './custo.mjs';
 import { modeloEfetivo, perguntar, rotuloMotor } from './ia.mjs';
+import { mencionaProjeto, slugProjeto } from './votacoes.mjs';
 import { entradaDaFala, resumoDaAnalise, usoParaLangfuse } from './rastreio-formato.mjs';
 import { carregarPrecos, gravarUso } from './uso-ia.mjs';
 
@@ -21,6 +22,26 @@ export async function carregarTemasAtivos(db) {
   }));
 }
 
+export const MAX_PROJETOS_PROMPT = 30;
+
+/**
+ * Projetos acompanhados, para o prompt da seleção (até MAX_PROJETOS_PROMPT: primeiro os da pauta e os votados
+ * há menos tempo) e para o vínculo por texto (todos). `slug` = identificador no prompt ("pec-26-2026").
+ */
+export async function carregarProjetosAcompanhados(db) {
+  const [linhas] = await db.query(
+    `SELECT p.id, p.sigla, p.numero, p.ano, p.apelido, p.resumo, p.ementa
+       FROM projetos p WHERE p.acompanhar
+      ORDER BY p.na_pauta_em IS NULL, p.na_pauta_em DESC,
+               (SELECT MAX(v.data_hora) FROM votacoes v WHERE v.projeto_id = p.id) DESC, p.id DESC`);
+  return linhas.map((p) => ({ ...p, numero: Number(p.numero), ano: Number(p.ano), slug: slugProjeto(p) }));
+}
+
+/** Projetos que o trecho ou o parágrafo citam pelo número ou pelo apelido (sem IA). */
+export const projetosPorTexto = (r, projetos) =>
+  projetos.filter((p) => mencionaProjeto(`${r.trecho}
+${r.contexto ?? ''}`, p)).map((p) => p.slug);
+
 // Pergunta ao motor e confere. Devolve o resultado de conferirResposta.
 // Exportada para o botão "Testar" do painel.
 // `aoUsar(uso)` é chamado depois de cada pergunta à IA (inclusive a segunda tentativa), com o uso
@@ -34,16 +55,17 @@ export async function carregarTemasAtivos(db) {
 /**
  * @param {any} fala
  * @param {any[]} temas
- * @param {{ motor: string, modelo?: string, aoUsar?: (uso: any) => unknown, pergunta?: Function,
+ * @param {{ motor: string, modelo?: string, aoUsar?: (uso: any) => unknown, pergunta?: Function, projetos?: any[],
  *   rastreio?: { sessionId?: string, tags?: string[], metadata?: Record<string, string> } }} opcoes
  */
-export async function analisar(fala, temas, { motor, modelo, aoUsar = () => {}, pergunta = perguntar, rastreio = {} }) {
+export async function analisar(fala, temas, { motor, modelo, aoUsar = () => {}, pergunta = perguntar, rastreio = {}, projetos = [] }) {
   const slugs = temas.map((t) => t.slug);
+  const slugsProjetos = projetos.map((p) => p.slug);
   if (motor === 'palavras-chave') {
     const e = escolherTrecho(fala.transcricao, temas);
-    return e ? { tipo: 'citacao', ...e, motivo: '' } : { tipo: 'nada', motivo: 'Nenhuma frase com palavra-chave de tema ativo.' };
+    return e ? { tipo: 'citacao', ...e, projetos: [], motivo: '' } : { tipo: 'nada', motivo: 'Nenhuma frase com palavra-chave de tema ativo.' };
   }
-  const prompt = montarPrompt(fala, temas);
+  const prompt = montarPrompt(fala, temas, projetos);
   const nomeModelo = modeloEfetivo(motor, modelo);
 
   // Uma pergunta à IA = uma generation, com modelo, uso e custo.
@@ -73,7 +95,7 @@ export async function analisar(fala, temas, { motor, modelo, aoUsar = () => {}, 
   // A regra do produto: o trecho tem de existir palavra por palavra na transcrição.
   const conferir = (resposta) => startActiveObservation('conferir-literal', (o) => {
     o.update({ input: { relevante: resposta?.relevante, trecho: resposta?.trecho, temas: resposta?.temas } });
-    const r = conferirResposta(resposta, fala.transcricao, slugs);
+    const r = conferirResposta(resposta, fala.transcricao, slugs, slugsProjetos);
     o.update({
       output: resumoDaAnalise(r),
       ...(r.tipo === 'rejeitada' ? { level: 'WARNING', statusMessage: 'Trecho não aparece literalmente na fala.' } : {}),
@@ -151,12 +173,18 @@ export async function selecionar(db, {
   };
   const temas = temasDoPrompt(await carregarTemasAtivos(db), filtros);
   const idTema = new Map(temas.map((t) => [t.slug, t.id]));
+  // Projetos acompanhados: todos no vínculo por texto; no prompt, até MAX_PROJETOS_PROMPT e só sem filtro de tema
+  // (a execução avulsa por tema pergunta só daqueles temas).
+  const acompanhados = await carregarProjetosAcompanhados(db);
+  const idProjeto = new Map(acompanhados.map((p) => [p.slug, p.id]));
+  const projetosPrompt = filtros?.temas.length ? [] : acompanhados.slice(0, MAX_PROJETOS_PROMPT);
   const placar = { analisadas: 0, novas: 0, rejeitadas: 0, erros: 0 };
   if (!temas.length) {
     log(filtros?.temas.length ? 'Nenhum dos temas do filtro está ativo: nada a selecionar.' : 'Nenhum tema ativo: nada a selecionar.');
     return placar;
   }
   if (filtros?.temas.length) log(`Temas do pedido à IA: ${temas.map((t) => t.nome).join(', ')}.`);
+  if (projetosPrompt.length && motor !== 'palavras-chave') log(`Projetos acompanhados no pedido à IA: ${projetosPrompt.length}.`);
 
   const onde = filtros
     ? condicaoElegiveis(filtros)
@@ -218,6 +246,15 @@ export async function selecionar(db, {
       for (const slug of r.temas) {
         await db.execute('INSERT INTO citacao_temas (citacao_id, tema_id) VALUES (?, ?)', [id, idTema.get(slug)]);
       }
+      // Projetos: os da IA e os citados pelo número ou apelido (o da IA vale como origem quando os dois batem).
+      await db.execute('DELETE FROM citacao_projetos WHERE citacao_id = ?', [id]);
+      const porTexto = projetosPorTexto(r, acompanhados);
+      for (const slug of new Set([...(r.projetos ?? []), ...porTexto])) {
+        if (!idProjeto.has(slug)) continue;
+        await db.execute('INSERT INTO citacao_projetos (citacao_id, projeto_id, origem) VALUES (?, ?, ?)',
+          [id, idProjeto.get(slug), r.projetos?.includes(slug) ? 'ia' : 'texto']);
+      }
+      r.projetosLigados = [...new Set([...(r.projetos ?? []), ...porTexto])].filter((s) => idProjeto.has(s));
       await marcar(fala.id, null);
       await db.commit();
     } catch (e) {
@@ -225,7 +262,7 @@ export async function selecionar(db, {
       throw e;
     }
     if (!anterior) placar.novas++;
-    placarLog(`Citação ${anterior ? 'atualizada' : 'nova'}: ${fala.parlamentar} ${fala.data} [${r.temas.join(', ')}]`);
+    placarLog(`Citação ${anterior ? 'atualizada' : 'nova'}: ${fala.parlamentar} ${fala.data} [${[...r.temas, ...(r.projetosLigados ?? [])].join(', ')}]`);
   }
 
   // Uma conexão só: a transação de um trabalhador não pode se misturar com a de outro.
@@ -271,7 +308,7 @@ export async function selecionar(db, {
               return null;
             });
         r = await analisar(fala, temas, {
-          motor, modelo, aoUsar,
+          motor, modelo, aoUsar, projetos: projetosPrompt,
           rastreio: { ...rastreio, metadata: { ...rastreio.metadata, falaId: String(fala.id) } },
         });
         errosSeguidos = 0;

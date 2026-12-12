@@ -9,6 +9,7 @@ import { MOTORES, rotuloMotor } from '@/scripts/ia.mjs';
 import { formatarUsd } from '@/scripts/custo.mjs';
 import { carregarPrecos, gravarUso } from '@/scripts/uso-ia.mjs';
 import { descarregarRastreio } from '@/scripts/rastreio.mjs';
+import { verificarAgendaVotacoes } from '@/lib/votacoes';
 
 export type Motor = keyof typeof MOTORES;
 
@@ -201,6 +202,8 @@ async function verificarAgenda() {
 
 export function iniciarAgendador() {
   if (global.__agendadorTribuna) return; // recarga do dev: um só
-  global.__agendadorTribuna = setInterval(verificarAgenda, MINUTO);
-  setTimeout(verificarAgenda, 15_000);
+  // Duas checagens independentes: robô de falas e coleta de votações (cada uma com a sua trava).
+  const verificar = () => { void verificarAgenda(); void verificarAgendaVotacoes(); };
+  global.__agendadorTribuna = setInterval(verificar, MINUTO);
+  setTimeout(verificar, 15_000);
 }

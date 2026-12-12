@@ -1,5 +1,5 @@
-import type { Citacao, Parlamentar, Tema } from '@/lib/dados';
-import { URL_SITE, urlFoto, urlOficialParlamentar, urlParlamentar, urlTema } from '@/lib/site';
+import type { Citacao, Parlamentar, ProjetoPublico, Tema } from '@/lib/dados';
+import { URL_SITE, urlFoto, urlOficialParlamentar, urlParlamentar, urlProjeto, urlTema } from '@/lib/site';
 
 // Dados estruturados (schema.org) para buscadores. O texto da fala vai no JSON: o escape de "<"
 // impede que um "</script>" no trecho feche a tag.
@@ -43,3 +43,24 @@ export const paginaDoTema = (t: Tema, numeroDeCitacoes: number) => ({
   about: { '@type': 'Thing', name: t.nome, ...(t.tipo === 'projeto' && t.link && { sameAs: t.link }) },
   mainEntity: { '@type': 'ItemList', numberOfItems: numeroDeCitacoes },
 });
+
+const CASA_ORG = { camara: 'Câmara dos Deputados', senado: 'Senado Federal' } as const;
+
+// Projeto de lei/PEC: nome oficial, apelido, ementa, apresentação, Casa de origem e páginas oficiais.
+export const legislacao = (p: ProjetoPublico, oficiais: (string | null)[]) => {
+  const nome = `${p.sigla} ${p.numero}/${p.ano}`;
+  const sameAs = oficiais.filter((x): x is string => Boolean(x));
+  return {
+    '@type': 'Legislation',
+    name: nome,
+    legislationIdentifier: nome,
+    url: `${URL_SITE}${urlProjeto(p)}`,
+    inLanguage: 'pt-BR',
+    legislationJurisdiction: 'BR',
+    ...(p.apelido && { alternateName: p.apelido }),
+    ...(p.ementa && { description: p.ementa }),
+    ...(p.apresentadoEm && { legislationDate: p.apresentadoEm }),
+    ...(p.casaOrigem && { author: { '@type': 'GovernmentOrganization', name: CASA_ORG[p.casaOrigem] } }),
+    ...(sameAs.length && { sameAs }),
+  };
+};

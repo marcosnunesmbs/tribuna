@@ -165,15 +165,26 @@ export const ESQUEMA_RESPOSTA = {
     relevante: { type: 'boolean', description: 'false se nenhum trecho servir' },
     trecho: { type: 'string', description: 'cópia exata de 1 a 3 frases seguidas da fala; vazio se relevante=false' },
     temas: { type: 'array', items: { type: 'string' }, description: 'slugs da lista de temas' },
+    projetos: { type: 'array', items: { type: 'string' }, description: 'identificadores da lista de projetos de que o trecho trata' },
     motivo: { type: 'string', description: 'por que este trecho, em até 200 caracteres' },
   },
-  required: ['relevante', 'trecho', 'temas', 'motivo'],
+  required: ['relevante', 'trecho', 'temas', 'projetos', 'motivo'],
   additionalProperties: false,
 };
 
 const LIMITE_FALA = 60_000; // caracteres enviados à IA; falas maiores vão cortadas (só o envio)
 
-export function montarPrompt(fala, temas) {
+const LIMITE_EMENTA_PROJETO = 400;
+
+// Projeto acompanhado no prompt: identificador (slug), nome, apelido, resumo do Tribuna e ementa cortada.
+function linhaProjeto(p) {
+  const partes = [`- ${p.slug}: ${p.sigla} ${p.numero}/${p.ano}${p.apelido ? ` ("${p.apelido}")` : ''}`];
+  if (p.resumo) partes.push(`  Resumo: ${p.resumo.slice(0, LIMITE_EMENTA_PROJETO)}`);
+  if (p.ementa) partes.push(`  Ementa: ${p.ementa.length > LIMITE_EMENTA_PROJETO ? `${p.ementa.slice(0, LIMITE_EMENTA_PROJETO)}…` : p.ementa}`);
+  return partes.join('\n');
+}
+
+export function montarPrompt(fala, temas, projetos = []) {
   const lista = temas
     .map((t) => {
       const partes = [`- ${t.slug}: ${t.nome}`];
@@ -197,18 +208,24 @@ Regras:
 3. Evite trechos procedimentais: cumprimentos, agradecimentos, pedidos de tempo, questões de ordem,
    leitura de pauta ou de requerimento.
 4. Em "temas", use só slugs da lista abaixo que o trecho trate de fato. Não crie temas.
-5. Se nenhum trecho servir ou nenhum tema se aplicar, responda relevante=false, trecho "" e temas [].
-6. Seja imparcial: não escolha pelo partido nem pela opinião expressa; escolha o trecho mais informativo.
+5. Em "projetos", use só identificadores da lista de projetos de que o trecho trate de fato: o projeto citado pelo
+   número, pelo apelido ou descrito sem ambiguidade ("essa PEC", "a reforma") quando a fala deixa claro qual é.
+   Assunto apenas parecido não basta. Um trecho sobre um projeto da lista serve mesmo sem tema.
+6. Se nenhum trecho servir, ou nenhum tema nem projeto se aplicar, responda relevante=false, trecho "", temas [] e projetos [].
+7. Seja imparcial: não escolha pelo partido nem pela opinião expressa; escolha o trecho mais informativo.
 
 Temas:
 ${lista}
-
+${projetos.length ? `
+Projetos em discussão no Congresso:
+${projetos.map(linhaProjeto).join('\n')}
+` : ''}
 Fala de ${fala.parlamentar} (${fala.partido}-${fala.uf}, ${fala.casa === 'senado' ? 'Senado' : 'Câmara'}), ${fala.data}, ${fala.tipo || 'discurso'}:
 <<<FALA
 ${texto}
 FALA>>>
 
-Responda só com JSON no formato {"relevante": boolean, "trecho": string, "temas": [string], "motivo": string}.`;
+Responda só com JSON no formato {"relevante": boolean, "trecho": string, "temas": [string], "projetos": [string], "motivo": string}.`;
 }
 
 // Texto da IA -> objeto. Aceita JSON puro, com cerca de código ou com texto em volta.
@@ -246,18 +263,21 @@ export function localizarLiteral(transcricao, trechoIa) {
   return { trecho, contexto };
 }
 
-// Confere a resposta da IA. Devolve { tipo: 'citacao', trecho, contexto, temas, motivo },
+// Confere a resposta da IA. Devolve { tipo: 'citacao', trecho, contexto, temas, projetos, motivo },
 // { tipo: 'nada', motivo } ou { tipo: 'rejeitada', motivo } (trecho que não bate: descartado).
-export function conferirResposta(resposta, transcricao, slugsAtivos) {
+// `slugsProjetos`: identificadores dos projetos do prompt. Citação precisa de um tema ou de um projeto.
+export function conferirResposta(resposta, transcricao, slugsAtivos, slugsProjetos = []) {
   const r = extrairJson(resposta);
   const motivo = String(r.motivo ?? '').trim().slice(0, 500);
-  const temas = [...new Set((Array.isArray(r.temas) ? r.temas : []).map(String))].filter((s) => slugsAtivos.includes(s));
+  const valida = (lista, aceitos) => [...new Set((Array.isArray(lista) ? lista : []).map(String))].filter((s) => aceitos.includes(s));
+  const temas = valida(r.temas, slugsAtivos);
+  const projetos = valida(r.projetos, slugsProjetos);
   if (!r.relevante || !String(r.trecho ?? '').trim()) return { tipo: 'nada', motivo: motivo || 'Nada relevante.' };
-  if (!temas.length) return { tipo: 'nada', motivo: 'Nenhum tema ativo se aplica.' };
+  if (!temas.length && !projetos.length) return { tipo: 'nada', motivo: 'Nenhum tema ativo nem projeto se aplica.' };
   const achado = localizarLiteral(transcricao, r.trecho);
   if (!achado) return { tipo: 'rejeitada', motivo: 'Trecho da IA não existe palavra por palavra na transcrição.', trechoIa: String(r.trecho) };
   if (achado.trecho.length < TRECHO_MIN || achado.trecho.length > TRECHO_MAX * 1.5) {
     return { tipo: 'rejeitada', motivo: `Trecho com ${achado.trecho.length} caracteres, fora do tamanho aceito.`, trechoIa: String(r.trecho) };
   }
-  return { tipo: 'citacao', ...achado, temas, motivo };
+  return { tipo: 'citacao', ...achado, temas, projetos, motivo };
 }

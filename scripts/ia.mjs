@@ -64,16 +64,34 @@ export const modeloEfetivo = (motor, modelo) => (modelo || MOTORES[motor]?.model
 
 // Chama a IA. Devolve { resposta, uso }: a resposta já lida do JSON (ainda não conferida) e o uso
 // normalizado { entrada, entradaCache, saida, raciocinio, custo, idExterno } (null se o motor não informa).
-export async function perguntar(motor, modelo, prompt) {
+// `esquema`: formato da resposta ({ nome, json } em JSON Schema); sem ele, o da citação (ESQUEMA_RESPOSTA).
+/** @param {string} motor @param {string} modelo @param {string} prompt @param {{ nome: string, json: any }} [esquema] */
+export async function perguntar(motor, modelo, prompt, esquema = ESQUEMA_CITACAO) {
   const m = MOTORES[motor];
   if (!m || m.tipo === 'interno') throw new Error(`Motor sem IA: ${motor}`);
   const mod = modeloEfetivo(motor, modelo);
   if (!MODELO_VALIDO.test(mod)) throw new Error('Nome de modelo inválido.');
-  if (motor === 'gemini') return gemini(mod, prompt);
-  if (motor === 'openrouter') return openrouter(mod, prompt);
+  if (motor === 'gemini') return gemini(mod, prompt, esquema);
+  if (motor === 'openrouter') return openrouter(mod, prompt, esquema);
   if (!cliLiberada()) throw new Error('Motores de linha de comando só rodam em ambiente local.');
-  if (motor === 'claude') return claude(mod, prompt);
-  return antigravity(mod, prompt);
+  if (motor === 'claude') return claude(mod, prompt, esquema);
+  return antigravity(mod, prompt, esquema);
+}
+
+const ESQUEMA_CITACAO = { nome: 'citacao', json: ESQUEMA_RESPOSTA };
+
+// O Gemini usa um subconjunto do OpenAPI no lugar do JSON Schema: tipos em maiúsculas, sem additionalProperties.
+/** @param {any} j @returns {any} */
+export function paraGemini(j) {
+  const saida = /** @type {any} */ ({ type: String(j.type).toUpperCase() });
+  if (j.description) saida.description = j.description;
+  if (j.properties) {
+    saida.properties = Object.fromEntries(Object.entries(j.properties).map(([k, v]) => [k, paraGemini(v)]));
+    saida.propertyOrdering = Object.keys(j.properties);
+  }
+  if (j.required) saida.required = j.required;
+  if (j.items) saida.items = paraGemini(j.items);
+  return saida;
 }
 
 // Contagem de tokens: inteiro >= 0 (campo ausente vira 0).
@@ -108,20 +126,8 @@ async function postar(url, cabecalhos, corpo, { tentativas = 3 } = {}) {
   }
 }
 
-// O Gemini usa um subconjunto do OpenAPI no lugar do JSON Schema.
-const ESQUEMA_GEMINI = {
-  type: 'OBJECT',
-  properties: {
-    relevante: { type: 'BOOLEAN' },
-    trecho: { type: 'STRING' },
-    temas: { type: 'ARRAY', items: { type: 'STRING' } },
-    motivo: { type: 'STRING' },
-  },
-  required: ['relevante', 'trecho', 'temas', 'motivo'],
-  propertyOrdering: ['relevante', 'trecho', 'temas', 'motivo'],
-};
 
-async function gemini(modelo, prompt) {
+async function gemini(modelo, prompt, esquema) {
   const chave = process.env.GEMINI_API_KEY;
   if (!chave) throw new Error('GEMINI_API_KEY não definida.');
   const r = await postar(
@@ -129,7 +135,7 @@ async function gemini(modelo, prompt) {
     { 'x-goog-api-key': chave },
     {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: ESQUEMA_GEMINI, temperature: 0.2 },
+      generationConfig: { responseMimeType: 'application/json', responseSchema: paraGemini(esquema.json), temperature: 0.2 },
     },
   );
   const texto = r.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('');
@@ -146,7 +152,7 @@ async function gemini(modelo, prompt) {
   return { resposta: extrairJson(texto), uso };
 }
 
-async function openrouter(modelo, prompt) {
+async function openrouter(modelo, prompt, esquema) {
   const chave = process.env.OPENROUTER_API_KEY;
   if (!chave) throw new Error('OPENROUTER_API_KEY não definida.');
   const r = await postar(
@@ -159,7 +165,7 @@ async function openrouter(modelo, prompt) {
     {
       model: modelo,
       messages: [{ role: 'user', content: prompt }],
-      response_format: { type: 'json_schema', json_schema: { name: 'citacao', strict: true, schema: ESQUEMA_RESPOSTA } },
+      response_format: { type: 'json_schema', json_schema: { name: esquema.nome, strict: true, schema: esquema.json } },
       temperature: 0.2,
       usage: { include: true }, // garante usage.cost na resposta
     },
@@ -217,9 +223,9 @@ async function emPastaVazia(f) {
 }
 
 // Claude Code: prompt pela entrada padrão, sem ferramentas, sem guardar sessão.
-async function claude(modelo, prompt) {
+async function claude(modelo, prompt, esquema) {
   return emPastaVazia(async (cwd) => {
-    const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(ESQUEMA_RESPOSTA),
+    const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(esquema.json),
       '--no-session-persistence', '--tools', ''];
     if (modelo) args.push('--model', modelo);
     const r = await rodar('claude', args, { cwd, entrada: prompt });
@@ -247,10 +253,10 @@ async function claude(modelo, prompt) {
 
 // Antigravity: o -p exige o texto na linha de comando, que no Windows tem limite de tamanho.
 // Por isso a fala vai num arquivo da pasta temporária e o prompt manda ler o arquivo.
-async function antigravity(modelo, prompt) {
+async function antigravity(modelo, prompt, esquema) {
   return emPastaVazia(async (cwd) => {
     await writeFile(join(cwd, 'entrada.md'), prompt, 'utf8');
-    const args = ['--output-format', 'json', '--json-schema', JSON.stringify(ESQUEMA_RESPOSTA)];
+    const args = ['--output-format', 'json', '--json-schema', JSON.stringify(esquema.json)];
     if (modelo) args.push('--model', modelo);
     args.push('-p=Leia o arquivo entrada.md desta pasta e siga as instruções dele. Não crie nem altere arquivos.');
     const r = await rodar('agy', args, { cwd });

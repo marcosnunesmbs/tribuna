@@ -17,7 +17,7 @@ export function enviarEvento(dados: { evento: 'abertura' | 'compartilhamento'; p
   }
 }
 
-type Pagina = 'citacao' | 'parlamentar' | 'tema' | 'partido' | 'uf';
+type Pagina = 'citacao' | 'parlamentar' | 'tema' | 'partido' | 'uf' | 'projeto' | 'votacao';
 
 // Uma abertura por alvo e por aba: a mesma chave vale para a página e para o leitor de stories,
 // então ver nos stories e depois abrir a página da citação conta uma vez só.

@@ -12,6 +12,7 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     npm run migrar        # carga inicial a partir de data/*.json (não duplica)
     npm run dev           # http://localhost:3000
     npm run importar      # coleta + seleção, últimos 30 dias; `-- 7 --motor=gemini --limite=10`
+    npm run votacoes      # votações do Plenário, últimos 3 dias; `-- --de=AAAA-MM-DD --ate=… --casa=camara`, `--pauta`, `--situacao`
     npm test              # testes do importador
     npm run build
 
@@ -22,7 +23,9 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   bordas e cabeçalho fixo com a marca no meio, e a partir de `xl` a coluna da direita (`ColunaDireita.tsx`:
   busca e temas em alta dos últimos 30 dias, `temasEmAlta` em `lib/indices.mjs`). No celular: cabeçalho
   fixo (Sobre, marca, tema) e `dock` embaixo (`#nav-publica-movel`, o `body` reserva `pb-16`).
-  `SubirTopo.tsx`: botão de voltar ao topo. Em `/admin` a `Moldura` só repassa: a moldura do painel (mesmo
+  `SubirTopo.tsx`: botão de voltar ao topo. Faixas com rolagem lateral (stories, abas de tema do perfil) usam
+  `RolagemLateral.tsx`: degradê na borda que tem mais conteúdo e, só com mouse (`pointer-fine:`), uma seta
+  pequena; ao abrir, traz para a vista o item com `aria-current`. Em `/admin` a `Moldura` só repassa: a moldura do painel (mesmo
   estilo, coluna de 760 px, sem coluna da direita, `MenuAdmin`/`DockAdmin` em `NavAdmin.tsx`) fica em
   `app/admin/layout.tsx`, que sabe se há login. Menu vertical comum: `MenuVertical` em `menu.tsx`.
   Parlamentares no painel: filtros nome/partido/UF/Casa (`lib/filtro-parlamentares.mjs`, testado); partido ou
@@ -37,6 +40,7 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   `Marcado`; as que só têm no parágrafo vêm depois, com um recorte dele no `Card`), `/parlamentares` (quem tem citação publicada, filtro `casa`/`partido`/`uf`), `/partidos` (logo
   redonda e sigla dos partidos com citação publicada, pela filiação da fala; `contarPorPartido`) e `/temas` (nuvem, 4 tamanhos;
   contagens puras em `lib/indices.mjs`), `/citacao/[id]`, `/sobre`,
+  `/projetos` e `/projeto/...` (ver Votações do Plenário),
   `/parlamentar/[casa]/[id]` (segmento `{id oficial}-{nome}`: só o id decide; nome errado ou ausente
   redireciona com 308), `/tema/[slug]`, `/partido/[sigla]` e `/uf/[uf]` (as duas em `app/_grupo/`, pelo
   partido/UF atual do cadastro; maiúsculas redirecionam com 308). Sem citação publicada, as duas dão 404; desativados com
@@ -84,7 +88,7 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   Meta tags: base em `app/layout.tsx`; `SITE_URL` define os links absolutos (`lib/site.ts`).
 - PWA (instalável): manifesto em `app/manifest.ts`, ícones 192/512/maskable em `app/icones/[arquivo]/route.tsx`,
   `appleWebApp` no `app/layout.tsx`. Service worker à mão em `public/sw.js` (sem `next-pwa`/Serwist, que
-  exigem webpack), registrado por `RegistrarSW.tsx` só em produção; `/sw.js` sai sem cache (`next.config.ts`).
+  exigem webpack), registrado por `RegistrarSW.tsx` só em produção (no dev ele remove o que tiver ficado de um `npm start` no mesmo endereço, que serviria JavaScript antigo); `/sw.js` sai sem cache (`next.config.ts`).
   `/_next/static` e `/icones`: do aparelho primeiro. Páginas: rede primeiro, últimas 50 guardadas para abrir
   sem internet; sem cópia, `public/offline.html` (tudo embutido). `/admin` e `/api` nunca no cache.
   Mudou a lógica do `sw.js`? Suba `VERSAO`. Sem notificações push: exigiriam guardar inscrição de cada aparelho.
@@ -98,10 +102,13 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   Cartão da citação em `imagemDaCitacao` (`lib/og.tsx`): 1200×630 e o quadrado 1080×1080 para baixar
   (`app/citacao/[id]/quadrado/route.tsx`, `Content-Disposition`), cor da Casa, endereço impresso,
   `Cache-Control` de 1 h (`CACHE_IMAGEM`).
+  Botão também na página do projeto, da votação e do parlamentar (`linksDaPagina`/`linksDoResultado`; "Baixar
+  imagem" = `opengraph-image` da página ou o `quadrado` da votação). Página com `openGraph` próprio no
+  `generateMetadata` precisa de `opengraph-image.tsx` na rota, senão sai sem imagem na prévia.
 - Estatísticas (só admin, `/admin/estatisticas`): tabela `estatisticas_diarias`, só totais por
   (dia de Brasília, evento, página, alvo, canal); nunca IP, user-agent, cookie nem horário.
-  Eventos: `abertura` (citação, parlamentar `casa:id_oficial`, tema `slug`, partido `sigla`, UF), `compartilhamento` (rede do
-  botão, `imagem`) e `previa` (robô da rede buscando o card, contado em `app/citacao/[id]/opengraph-image.tsx`).
+  Eventos: `abertura` (citação, parlamentar `casa:id_oficial`, tema `slug`, partido `sigla`, UF, projeto, votação),
+  `compartilhamento` (rede do botão, `imagem`; citação e votação) e `previa` (robô da rede buscando o card, contado em `app/citacao/[id]/opengraph-image.tsx`).
   O navegador envia por `sendBeacon` para `app/api/evento/route.ts` (`ContarAbertura`, `aoCompartilhar`);
   origem pela marca `?de=` ou pelo referrer, mapeado no navegador para um rótulo; o leitor de stories
   conta com a origem `stories` aos 2 s (uma vez por aba, mesma chave da página). Regras puras em
@@ -167,6 +174,9 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     (modelo, uso, custo igual ao de `uso_ia`) e guardrail `conferir-literal`. Sessão `execucao-<id>`; tags
     = motor e origem (`terminal`/`manual`/`agendada`, a mesma de `execucoes`, ou `teste` no "Testar motor", que descarrega na hora).
     Entrada/saída do trace em `scripts/rastreio-formato.mjs` (puro, testado). Palavras-chave não gera trace.
+    Fora da análise de falas, `perguntaRastreada` (`scripts/rastreio-ia.mjs`): trace `classificar-projeto` (geração
+    `sugerir-temas`, um por projeto, sessão `classificacao-<hora>`, tags motor, `projetos` e a origem) e
+    `vincular-citacoes` (geração `ligar-projetos`, um por lote, sessão `vinculo-<hora>`). `npm run votacoes` liga o rastreio.
   - `scripts/importar.mjs`: terminal. `lib/robo.ts`: disparo manual, teste de motor e agendador
     (ligado em `instrumentation.ts`, confere a cada minuto). Painel em `/admin/robo`, em abas por `?aba=`
     (executar, avulsa, motor, agendamento, custo, historico; cada aba só carrega o que mostra, e as ações
@@ -177,6 +187,75 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     Antigravity: `agy -p=<texto>` exige o texto na linha de comando (limite do Windows), então a fala vai
     em `entrada.md` numa pasta temporária vazia; resposta em `structured_output`. CLIs só com
     `NODE_ENV` diferente de production ou `IA_CLI=1`.
+- Votações do Plenário (área Projetos; mudança `openspec/changes/projetos-votacoes`):
+  - `scripts/votacoes.mjs` (puro, testado): `normalizarVoto`, `placar`, `classificar` (principal, destaque,
+    procedimento, redação final, a classificar; regras por frases reais), `projetoCitado`, `turno`, `quorum`
+    (PEC 308/49, PLP 257/41), `slugProjeto`/`lerSlug`, `partidosDaOrientacao`, `tituloResultado` (sem IA),
+    `rotinaDaVez` (agendador). Formato comum das duas Casas: `VotacaoColetada`.
+  - `scripts/votacoes-camara.mjs` e `scripts/votacoes-senado.mjs`: busca e conversão (HTTP comum em
+    `scripts/http.mjs`). `scripts/coleta-votacoes.mjs`: grava em transação por votação (idempotente; refaz
+    votos e orientações; `tipo_pelo_admin` impede sobrescrever o tipo), cria o projeto com dados das duas Casas
+    (apelido vem do Senado), resultado pendente para votação principal de projeto acompanhado (uma vez),
+    histórico em `coletas_votacoes` (rotinas `votacoes`, `pauta`, `situacao`), trava `GET_LOCK('tribuna_votacoes')`
+    (nunca espera a do robô de falas). Uma Casa com erro não para a outra. Horários em Brasília (`SET time_zone`).
+  - Só projetos de mérito (`TIPOS_PROJETO`: PL, PLP, PEC, PDL, MPV, PLN, PLS); votação sem projeto fica de fora.
+    Projeto: o citado na descrição vale mais que o registrado (apensação); as outras votações do mesmo dia
+    sob o mesmo registro e sem projeto citado seguem para o citado (`seguirApensacao`), com `revisar`.
+  - Votos e orientações só de `TIPOS_COM_VOTOS` (principal, redação final, a classificar; `guardaVotos`): destaques
+    e procedimentos ficam só com descrição e placar (as APIs não dizem o que o destaque mantém ou suprime). Só
+    essas têm explorador, "Ver quem votou" (`VotacaoPublica.comVotos`) e entrada no sitemap; as outras nominais
+    levam ao site oficial e a página delas é noindex. Admin muda o tipo para um com votos: `recoletarVotacao`
+    busca na Casa (fica no projeto em que estava); para um sem votos: apaga os dela.
+  - Temas do projeto pela IA: etapa no fim das rotinas `votacoes` e `pauta` (`scripts/classificar-projetos.mjs`,
+    até 20 com `classificado_em` nulo, motor e modelo do robô de falas; botão "Classificar" no painel do projeto).
+    Prompt, esquema (`perguntar(..., esquema)`; `paraGemini` converte), conferência e palavras-chave em
+    `scripts/projetos-ia.mjs` (testado). Sugestão em `projetos.ia_*`, custo em `uso_ia.projeto_id`. Temas
+    sugeridos vêm marcados no formulário; tema novo (nome, descrição, palavras-chave editáveis) só é criado, ativo,
+    e ligado quando o admin salva o projeto como acompanhado com "Criar este tema" marcado; desmarcado = recusado.
+    Página do tema existe também com só projeto acompanhado (sem citação).
+  - Fala ligada ao projeto: a seleção recebe os projetos acompanhados (`carregarProjetosAcompanhados`, até
+    `MAX_PROJETOS_PROMPT` = 30 no prompt, só sem filtro de tema; identificador = `slugProjeto`, com apelido, resumo
+    e ementa cortada) e responde `projetos` (`ESQUEMA_RESPOSTA`); citação vale com tema ou com projeto. Vínculo em
+    `citacao_projetos` (origem `ia`, `texto` por `mencionaProjeto` mesmo com palavras-chave, `admin` pela fila,
+    onde dá para tirar ou pôr). Salvar projeto acompanhado liga por texto as citações existentes
+    (`ligarCitacoesPorTexto`). Cartão mostra a etiqueta do projeto (só acompanhado); "O que disseram" usa o vínculo.
+  - "Vincular citações publicadas" (aba Citações de `/admin/projetos`): `scripts/vincular-projetos.mjs` (testado), IA do
+    robô em lotes de 10 (trecho + parágrafo), regra mais estrita que a da seleção (número, apelido ou ponto específico),
+    só acrescenta (origem `ia`), marca `citacoes.projetos_conferidos_em` (não paga de novo, salvo "conferir de novo").
+    Segundo plano em `lib/vinculos.ts` (`GET_LOCK('tribuna_vinculo')`, estado em `configuracoes` chave `vinculo`);
+    a aba lista os vínculos feitos, cada um com "Desfazer".
+  - `lib/votacoes.ts`: disparo em segundo plano, configuração (`configuracoes`, chave `votacoes`, agendamento
+    desligado por padrão) e `verificarAgendaVotacoes`, chamada no mesmo minuto do agendador do robô: 6h
+    situação dos acompanhados, 7h pauta do dia (`na_pauta_em`), 23h repasse de 3 dias, e a cada 10 min a
+    coleta de hoje quando há sessão deliberativa em andamento (as APIs são consultadas no máximo a cada 10 min).
+  - Painel: `/admin/projetos` (abas Resultados e Projetos; acompanhar, apelido, resumo, temas, corrigir tipo da
+    votação) e aba "Votações" em `/admin/robo` (coleta manual, pauta, situação, agendamento, histórico).
+  - Páginas públicas, só de projeto com `acompanhar` (senão 404): `/projetos` (abas Em votação = na pauta hoje
+    ou votação principal nos últimos 7 dias, Votados, Todos; filtros Casa/tipo/tema; `CartaoProjeto`),
+    `/projeto/[slug]` (`pec-26-2026`; maiúsculas redirecionam; `carregar.ts` com os textos comuns: `tituloVotacao`,
+    `quando`...; "O que disseram" = citações com `mencionaProjeto` ou tema do tipo projeto ligado) e
+    `/projeto/[slug]/votacao/[casa]-[id oficial]` com o explorador (`app/componentes/votacoes/Explorador.tsx`):
+    hemiciclo por voto ou por partido, tabela por partido (orientação e "seguiu" = % dos presentes que votaram
+    como a bancada orientou Sim/Não), lista por deputado/senador (link só para quem tem perfil, ou seja,
+    citação publicada); filtros voto/partido/UF/nome sem acento no endereço (`?ver=&voto=&partido=&uf=&q=`,
+    `history.replaceState`). Regras puras em `lib/explorador.mjs` (testado). Simbólica e secreta: só o resultado.
+    Itens "Projetos" no menu e na dock (6 itens) e seção de projetos na página do tema.
+  - Cores dos votos: `--voto-sim/nao/abs/outro/ausente` nos dois temas de `app/globals.css` (classes
+    `bg-voto-*`/`fill-voto-*`), nunca as cores das Casas; `BarraPlacar` (Sim | Abst. | Outros | Ausentes | Não,
+    linha do quórum, números sempre escritos).
+  - Feed misto (só a home): `carregarFeed()` = citações + `carregarResultadosPublicados()` (resultado publicado de
+    projeto acompanhado, com as 3 maiores bancadas); mistura, corte e `?mostrar` em `lib/feed.mjs` (testado; no
+    empate de data o resultado vem antes). `carregar()` continua só com citações (stories, busca, tema, partido, UF).
+    Cartão: `app/componentes/votacoes/CardResultado.tsx`, com `Compartilhar` (`pagina="votacao"`, textos de
+    `linksDoResultado`). Imagens: `imagemDoResultado` (`lib/og.tsx`) em `opengraph-image` e `quadrado` da votação
+    (título publicado pelo admin ou, sem ele, `tituloVotacao`; dados em `dadosDaImagem`, `carregar.ts`).
+  - SEO e estatísticas: sitemap com `/projetos`, projetos acompanhados e votações nominais (`mapaDosProjetos`);
+    `Legislation` (`legislacao` em `JsonLd.tsx`) na página do projeto. `ContarAbertura` com `projeto` (alvo
+    `pec-26-2026`) e `votacao` (alvo `camara-2119881-412`); compartilhar conta para `citacao`, `votacao`, `projeto` e
+    `parlamentar` (`PAGINAS_COMPARTILHAR`); painel com "Projetos mais abertos" (página + votações) e "Votações mais abertas".
+  - Perfil: aba "Votos" (`?aba=votos`, `votosDoParlamentar`), primeira e fixa à esquerda das abas de tema; votos
+    nas votações principais de projetos acompanhados, com a orientação do partido da época e "votou diferente do
+    partido" (só com orientação Sim/Não e voto presente).
 - `scripts/extrair.mjs`: funções puras (trecho, temas, sessão, prompt, conferência literal).
   `scripts/conexao.mjs`: conexão dos scripts de terminal (carrega `.env.local`).
 - `data/parlamentares.json` e `data/temas.json`: só carga inicial do `npm run migrar`; o app não lê.
@@ -187,13 +266,15 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   dela. Itens novos são definidos em `db/esquema.sql` (`INSERT ... ON DUPLICATE KEY UPDATE`, que nunca toca no
   valor) e aplicados por `npm run banco`. No código: `lerParametro(chave, padrão)` (`lib/dados.ts`; sem a linha
   ou sem banco, o padrão). Conferência e conversão em `lib/parametros.mjs` (testado). A tabela `configuracoes`
-  continua só para o JSON interno do robô.
+  continua só para o JSON interno do robô (chave `robo`) e da coleta de votações (chave `votacoes`).
 - Reset geral (`/admin/configuracoes`, `ResetGeral.tsx` + ação `resetarTudo`): `TRUNCATE` das tabelas em
-  `TABELAS_RESET` (`lib/dados.ts`: falas, citações, publicações, execuções, uso da IA, estatísticas), ids
-  recomeçam do 1. Ficam `parlamentares`, `temas`, `configuracoes`, `parametros` e `precos_ia`.
+  `TABELAS_RESET` (`lib/dados.ts`: falas, citações, publicações, execuções, uso da IA, estatísticas,
+  votações, votos, orientações, resultados e histórico da coleta de votações), ids recomeçam do 1. Ficam
+  `parlamentares`, `temas`, `projetos` + `projeto_temas` (acompanhar, apelido e resumo são do admin),
+  `configuracoes`, `parametros` e `precos_ia`.
   Janela com a contagem do que some e frase `APAGAR TUDO` (`lib/reset.ts`), conferida também na ação.
-  Pega a mesma trava `GET_LOCK` do robô: com execução rodando, não apaga nada. Tabela nova de dados entra
-  em `TABELAS_RESET`.
+  Pega as travas `GET_LOCK` do robô (`tribuna_execucao`) e da coleta de votações (`tribuna_votacoes`): com
+  qualquer uma rodando, não apaga nada. Tabela nova de dados entra em `TABELAS_RESET`.
 - `docs/ESPECIFICACAO.md`: etapas e decisões. Leia antes de começar uma etapa.
 
 ## Regras do produto
@@ -205,7 +286,8 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
 - Dados de exemplo usam sempre parlamentares fictícios. Nunca inventar fala de pessoa real.
 - Nada vai para a internet ou redes sociais sem aprovação de um admin (fila em `/admin`).
 - Remover parlamentar ou tema só desativa; o histórico publicado permanece.
-- A IA escolhe apenas entre os temas ativos; não cria temas.
+- A IA escolhe apenas entre os temas ativos; não cria temas. Exceção: para projetos ela pode sugerir um tema
+  novo, que só existe se o admin aprovar.
 - O feed não cadastra visitantes nem coleta dados deles: só totais diários anônimos (estatísticas).
 
 ## API da Câmara (https://dadosabertos.camara.leg.br/api/v2)
@@ -227,6 +309,17 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
   orador (`link-trecho-video`, `t` = início exato em ms), cortado pela Câmara. Casado por nome e hora
   mais próxima (até 10 min); vai em `falas.link_trecho_video` e é o link principal de vídeo.
   Sai horas depois da sessão: a próxima coleta preenche.
+- Votações: `/votacoes?idOrgao=180` (Plenário; inclui simbólicas). O filtro de data da API é estranho (início
+  = fim devolve nada): pede-se um dia a mais de cada lado e filtra-se por `data`. `itens` no máximo 100,
+  páginas pelo link `next`. Detalhe `/votacoes/{id}` (`proposicoesAfetadas`, `aprovacao`), `/votos` (vazio
+  na simbólica: Sim, Não, Abstenção, Obstrução, Artigo 17 = presidente), `/orientacoes` (`siglaPartidoBloco`:
+  partido, "Fdr A-B-C", "Bl UniPpPsd..." = 3 primeiras letras de cada partido do bloco em `/blocos`,
+  Governo/Oposição/Maioria/Minoria; vazio = liberou). Ausentes = `/deputados` em exercício (hoje, guardado
+  1 h) fora da lista de votos.
+- Apensação: o prefixo do id da votação é a proposição sob a qual foi registrada (`2119881-412` = PEC
+  287/2016), que pode não ser a votada (PEC 26/2026); só a descrição diz.
+- Pauta: `/eventos?idOrgao=180` (sessão deliberativa) e `/eventos/{id}/pauta` (`proposicao_` e
+  `proposicaoRelacionada_`).
 
 ## API do Senado (https://legis.senado.leg.br/dadosabertos)
 
@@ -236,6 +329,12 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
 - Não informa a hora da fala nem vídeo: guarda a data (com a hora de abertura da sessão) e
   `hora_conhecida = false`. Link do texto: `UrlTexto` (página do pronunciamento).
 - Escreve "V. Exa." com espaço; o separador de frases trata inicial maiúscula como abreviação.
+- Votações: `/votacao?dataInicio=AAAA-MM-DD&dataFim=AAAA-MM-DD`, só nominais, com `votos[]`
+  (`siglaVotoParlamentar`), `sigla`/`numero`/`ano`, `idProcesso`, `codigoMateria`, `resultadoVotacao` (A/R),
+  sem hora. Totais vêm nulos na aberta (conta-se os votos); na secreta os votos dizem "Votou" e valem os totais.
+  Ausências e licenças (MIS, NCom, LP, AP, LS...) = ausente; P-NRV, "Presidente (art. 51 RISF)", Votou = outro.
+- `/processo?sigla=&numero=&ano=`: `apelido` ("PEC do ajuste fiscal"), `situacaoAtual`, `autoria`.
+  Pauta e sessão em andamento: `/plenario/agenda/dia/AAAAMMDD.json` (`Materias.Materia[]`, `SituacaoSessao`).
 
 ## Planejado (ainda não existe)
 

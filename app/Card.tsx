@@ -4,7 +4,7 @@ import { doEstado } from '@/lib/ufs';
 import { Compartilhar } from '@/app/componentes/Compartilhar';
 import { ObservarVisto } from '@/app/componentes/vistos';
 import { linksDeCompartilhamento } from '@/lib/compartilhar.mjs';
-import { URL_SITE, urlParlamentar, urlPartido, urlTema, urlUf } from '@/lib/site';
+import { URL_SITE, urlParlamentar, urlPartido, urlProjeto, urlTema, urlUf } from '@/lib/site';
 import { Citacao, Tema, dataDaFala, linkNoPonto, minutagem, nomeCasa } from '@/lib/dados';
 import type { Achado } from '@/lib/filtros';
 import { Marcado } from '@/app/componentes/Marcado';
@@ -83,8 +83,14 @@ export function Card({ c, temas, naPagina = false, achado }: Props) {
             <p className="font-serif text-base-content/80"><Marcado texto={achado.contexto.texto} marcas={achado.contexto.marcas} /></p>
           </div>
         )}
-        {c.temas.length > 0 && (
+        {(c.temas.length > 0 || c.projetos.length > 0) && (
           <div className="flex flex-wrap gap-2">
+            {c.projetos.map((p) => (
+              <Link key={p.id} href={urlProjeto(p)} title={`${p.sigla} ${p.numero}/${p.ano}`}
+                className="badge badge-soft badge-neutral badge-sm hover:badge-primary">
+                {p.apelido || `${p.sigla} ${p.numero}/${p.ano}`}
+              </Link>
+            ))}
             {c.temas.map((slug) => (
               <Link key={slug} href={urlTema(slug)} className="badge badge-outline badge-sm hover:badge-primary">
                 {temas.find((t) => t.slug === slug)?.nome ?? slug}

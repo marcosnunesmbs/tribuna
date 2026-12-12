@@ -15,7 +15,14 @@ import {
   calcularPreviaAvulsa, dispararAvulsa, dispararExecucao, testarMotor,
 } from '@/lib/robo';
 import { excluirDescartadas, marcarParaReanalise, publicarPendentes, salvarPrecoIa } from '@/lib/dados';
-import { carregarParametros, resetarBanco, salvarParametros } from '@/lib/dados';
+import { carregarParametros, resetarBanco, salvarParametros, salvarConfigVotacoes } from '@/lib/dados';
+import {
+  TIPOS_VOTACAO, type StatusResultado, type TemaNovoSugerido, type TipoVotacao, corrigirTipoVotacao, decidirResultado,
+  definirProjetosDaCitacao, removerVinculo, salvarProjeto,
+} from '@/lib/dados';
+import { PERIODO_MAXIMO, buscarVotosDaVotacao, classificarProjetoAgora, dispararColeta } from '@/lib/votacoes';
+import { lerPalavras, slugTema } from '@/scripts/projetos-ia.mjs';
+import { dispararVinculo } from '@/lib/vinculos';
 import { validarValor } from '@/lib/parametros.mjs';
 import { FRASE_RESET } from '@/lib/reset';
 import { CONFIG_PADRAO } from '@/scripts/execucao.mjs';
@@ -62,6 +69,28 @@ export async function publicarTodas(form: FormData) {
 }
 
 // Sem `id`: todas as descartadas.
+export async function projetosDaCitacaoAcao(form: FormData) {
+  await exigirAdmin();
+  await definirProjetosDaCitacao(texto(form, 'id'), form.getAll('projetos').map(Number));
+  revalidatePath('/', 'layout');
+  redirect(comAviso(voltar(form, '/admin'), 'citacao-projetos'));
+}
+
+export async function vincularAcao(form: FormData) {
+  await exigirAdmin();
+  const dias = ['30', '90', '365'].includes(texto(form, 'dias')) ? Number(texto(form, 'dias')) : null;
+  const r = await dispararVinculo({ dias, todas: form.get('todas') === 'on' });
+  revalidatePath('/admin/projetos');
+  redirect(comAviso('/admin/projetos?aba=citacoes', r === 'iniciada' ? 'vinculo-iniciado' : 'vinculo-ocupado'));
+}
+
+export async function removerVinculoAcao(form: FormData) {
+  await exigirAdmin();
+  await removerVinculo(texto(form, 'citacao'), Number(texto(form, 'projeto')));
+  revalidatePath('/', 'layout');
+  redirect(comAviso('/admin/projetos?aba=citacoes', 'vinculo-removido'));
+}
+
 export async function excluirDescartada(form: FormData) {
   await exigirAdmin();
   const id = texto(form, 'id');
@@ -192,6 +221,109 @@ export async function analisarPendentes() {
   const r = await dispararExecucao('manual', { semColeta: true });
   revalidatePath('/admin/robo');
   redirect(comAviso('/admin/robo', r === 'iniciada' ? 'analise-iniciada' : 'execucao-ocupada'));
+}
+
+// ---------- Coleta de votações (aba Votações) ----------
+
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function coletarVotacoesAgora(form: FormData) {
+  await exigirAdmin();
+  const voltar = '/admin/robo?aba=votacoes';
+  const rotina = texto(form, 'rotina');
+  let r: 'iniciada' | 'ocupada';
+  if (rotina === 'pauta' || rotina === 'situacao') {
+    r = await dispararColeta({ rotina, origem: 'manual' });
+  } else {
+    const de = texto(form, 'de');
+    const ate = texto(form, 'ate');
+    const dias = (Date.parse(ate) - Date.parse(de)) / 86_400_000;
+    if (!DIA.test(de) || !DIA.test(ate) || !(dias >= 0 && dias < PERIODO_MAXIMO)) redirect(comAviso(voltar, 'votacoes-periodo'));
+    r = await dispararColeta({ rotina: 'votacoes', origem: 'manual', de, ate });
+  }
+  revalidatePath('/admin/robo');
+  redirect(comAviso(voltar, r === 'iniciada' ? 'votacoes-iniciada' : 'votacoes-ocupada'));
+}
+
+export async function salvarVotacoes(form: FormData) {
+  await exigirAdmin();
+  await salvarConfigVotacoes({ agendamento: { ativo: form.get('agendado') === 'on' } });
+  revalidatePath('/admin/robo');
+  redirect(comAviso('/admin/robo?aba=votacoes', 'votacoes-salvo'));
+}
+
+// ---------- Projetos e resultados (/admin/projetos) ----------
+
+export async function salvarProjetoAcao(form: FormData) {
+  await exigirAdmin();
+  const id = Number(texto(form, 'id'));
+  const acompanhar = form.get('acompanhar') === 'on';
+  const antes = texto(form, 'acompanharAntes') === '1';
+  // Tema novo sugerido pela IA, como o admin deixou: desmarcado = recusado; sem nome ou palavras, fica como estava.
+  let temaNovo: TemaNovoSugerido | null | undefined;
+  if (texto(form, 'temSugestao') === '1') {
+    const nome = texto(form, 'temaNome').slice(0, 80);
+    const palavrasChave = lerPalavras(texto(form, 'temaPalavras'));
+    temaNovo = form.get('criarTema') !== 'on' ? null
+      : nome && slugTema(nome) && palavrasChave.length
+        ? { nome, slug: slugTema(nome), descricao: texto(form, 'temaDescricao').slice(0, 300), palavrasChave }
+        : undefined;
+  }
+  const { criado } = await salvarProjeto(id, {
+    acompanhar,
+    apelido: texto(form, 'apelido').slice(0, 200),
+    resumo: texto(form, 'resumo').slice(0, 2000),
+    temas: form.getAll('temas').map(String),
+    temaNovo,
+  });
+  revalidatePath('/admin/projetos');
+  revalidatePath('/', 'layout'); // página pública, lista de projetos e feed mudam com "acompanhar"
+  redirect(comAviso(`/admin/projetos/${id}`,
+    criado ? 'projeto-tema-criado' : acompanhar && !antes ? 'projeto-acompanhado' : 'projeto-salvo'));
+}
+
+export async function classificarProjetoAcao(form: FormData) {
+  await exigirAdmin();
+  const id = Number(texto(form, 'id'));
+  const r = await classificarProjetoAgora(id).catch((e) => {
+    console.error('[projetos] classificar:', (e as Error).message);
+    return null;
+  });
+  revalidatePath('/admin/projetos');
+  redirect(comAviso(`/admin/projetos/${id}`, r && r.feitos ? 'projeto-classificado' : 'projeto-classificacao-erro'));
+}
+
+export async function corrigirVotacaoAcao(form: FormData) {
+  await exigirAdmin();
+  const tipo = texto(form, 'tipo') as TipoVotacao;
+  if (!(tipo in TIPOS_VOTACAO)) throw new Error('Tipo inválido.');
+  const votacaoId = Number(texto(form, 'votacao'));
+  const { projetoId, buscarVotos } = await corrigirTipoVotacao(votacaoId, tipo);
+  let aviso: 'votacao-corrigida' | 'votacao-com-votos' | 'votacao-sem-votos' = 'votacao-corrigida';
+  if (buscarVotos) {
+    aviso = await buscarVotosDaVotacao(votacaoId).then((n) => (n > 0 ? 'votacao-com-votos' : 'votacao-sem-votos'),
+      (e) => { console.error('[votações] buscar votos:', (e as Error).message); return 'votacao-sem-votos'; });
+  }
+  revalidatePath('/admin/projetos');
+  revalidatePath('/', 'layout');
+  redirect(comAviso(projetoId ? `/admin/projetos/${projetoId}` : '/admin/projetos', aviso));
+}
+
+const AVISO_RESULTADO = {
+  publicar: 'resultado-publicado', descartar: 'resultado-descartado', retirar: 'resultado-retirado', salvar: 'resultado-salvo',
+} as const;
+
+export async function decidirResultadoAcao(form: FormData) {
+  await exigirAdmin();
+  const acao = texto(form, 'acao');
+  const status: StatusResultado | null =
+    acao === 'publicar' ? 'publicada' : acao === 'descartar' ? 'descartada' : acao === 'retirar' ? 'pendente' : null;
+  const atual = texto(form, 'status') as StatusResultado;
+  if (!(acao in AVISO_RESULTADO)) throw new Error('Ação inválida.');
+  await decidirResultado(Number(texto(form, 'id')), status ?? atual, texto(form, 'titulo') || undefined);
+  revalidatePath('/admin/projetos');
+  revalidatePath('/', 'layout');
+  redirect(comAviso(`/admin/projetos?aba=resultados&status=${atual}`, AVISO_RESULTADO[acao as keyof typeof AVISO_RESULTADO]));
 }
 
 // ---------- Execução avulsa (parlamentares e/ou temas, período próprio) ----------

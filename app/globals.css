@@ -43,6 +43,12 @@
   --border: 1px;
   --depth: 0;
   --noise: 0;
+  /* Votos (validados para daltonismo: Sim x Não ΔE 23); nunca as cores das Casas. */
+  --voto-sim: #257de0;
+  --voto-nao: #ec4647;
+  --voto-abs: #5f6b78;
+  --voto-outro: #959fab;
+  --voto-ausente: #dbe0e5;
 }
 
 /* Escuro: vale também no "Automático" com o sistema escuro. */
@@ -78,10 +84,22 @@
   --border: 1px;
   --depth: 0;
   --noise: 0;
+  /* Votos no escuro (Sim x Não ΔE 21). */
+  --voto-sim: #338ced;
+  --voto-nao: #eb6263;
+  --voto-abs: #a3b1bf;
+  --voto-outro: #6e7c8a;
+  --voto-ausente: #3a4858;
 }
 
 /* Fontes carregadas em app/layout.tsx (next/font: servidas pelo próprio site). */
 @theme {
+  /* bg-voto-sim, text-voto-nao...: seguem o tema pelas variáveis acima. */
+  --color-voto-sim: var(--voto-sim);
+  --color-voto-nao: var(--voto-nao);
+  --color-voto-abs: var(--voto-abs);
+  --color-voto-outro: var(--voto-outro);
+  --color-voto-ausente: var(--voto-ausente);
   --font-sans: var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--fonte-citacao), Georgia, 'Times New Roman', serif;
 }

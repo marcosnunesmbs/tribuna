@@ -5,26 +5,12 @@ import {
   acharSessao, linksNotasTaquigraficas, inicioTransmissao, faltaNoVideo, segundoNoVideo, trechosDaSessao, acharTrecho,
   paraDatetime,
 } from './extrair.mjs';
+import { buscar } from './http.mjs';
 
 const CAMARA = 'https://dadosabertos.camara.leg.br/api/v2';
 const SENADO = 'https://legis.senado.leg.br/dadosabertos';
 const dia = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
 const br = (iso) => iso.slice(0, 10).split('-').reverse().join('/'); // 2026-12-04 -> 04/12/2026
-
-async function buscar(url, { tipo = 'json', tentativa = 1 } = {}) {
-  const r = await fetch(url, {
-    headers: { accept: tipo === 'json' ? 'application/json' : 'text/html, text/plain' },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!r.ok) {
-    if (tentativa < 3 && (r.status === 429 || r.status >= 500)) {
-      await new Promise((ok) => setTimeout(ok, 2000 * tentativa));
-      return buscar(url, { tipo, tentativa: tentativa + 1 });
-    }
-    throw new Error(`${r.status} em ${url}`);
-  }
-  return tipo === 'json' ? r.json() : r.text();
-}
 
 // Guarda o resultado de cada chave, para não repetir a mesma consulta.
 const memo = (f) => {

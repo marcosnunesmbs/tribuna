@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { exigirAdmin } from '@/lib/admin';
 import { type Painel, painelEstatisticas } from '@/lib/dados';
 import { NOME_CANAL, ORIGENS, diaEmBrasilia, variacao } from '@/lib/estatisticas.mjs';
-import { urlParlamentar, urlPartido, urlTema, urlUf } from '@/lib/site';
+import { urlParlamentar, urlPartido, urlProjeto, urlTema, urlUf, urlVotacao } from '@/lib/site';
 import { nomeDoEstado } from '@/lib/ufs';
 
 export const dynamic = 'force-dynamic';
@@ -107,7 +107,7 @@ export default async function Estatisticas({ searchParams }: { searchParams: Pro
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Cartao titulo="Aberturas" {...p.totais.abertura} nota="Páginas de citação, parlamentar, tema, partido e estado. Conta aberturas, não pessoas." />
+        <Cartao titulo="Aberturas" {...p.totais.abertura} nota="Páginas de citação, parlamentar, tema, partido, estado, projeto e votação. Conta aberturas, não pessoas." />
         <Cartao titulo="Cliques em compartilhar" {...p.totais.compartilhamento} nota="Todas as opções do botão, inclusive copiar link e baixar imagem." />
         <Cartao titulo="Prévias nas redes" {...p.totais.previa} nota="Robôs das redes buscando o card. Tendência, não total: as redes guardam a prévia." />
       </div>
@@ -199,8 +199,31 @@ export default async function Estatisticas({ searchParams }: { searchParams: Pro
           rotulo: <Link href={urlUf(x.chave)} className="link link-hover">{nomeDoEstado(x.chave)} <span className="text-base-content/60">({x.chave})</span></Link>,
         }))} />
       </div>
+      <div className="grid gap-4">
+        <Lista titulo="Projetos mais abertos" vazio="Nenhuma abertura no período." itens={p.projetos.map((x) => ({
+          chave: x.chave, total: x.total,
+          rotulo: x.sigla && x.numero && x.ano
+            ? <Link href={urlProjeto({ sigla: x.sigla, numero: x.numero, ano: x.ano })} className="link link-hover">
+                {x.sigla} {x.numero}/{x.ano}{x.apelido && <span className="text-base-content/60"> · {x.apelido}</span>}
+              </Link>
+            : <span className="italic text-base-content/60">{x.chave}</span>,
+        }))} />
+        <Lista titulo="Votações mais abertas" vazio="Nenhuma abertura no período." itens={p.votacoes.map((x) => {
+          const [casa, ...resto] = x.chave.split('-');
+          const ok = x.sigla && x.numero && x.ano && (casa === 'camara' || casa === 'senado');
+          return {
+            chave: x.chave, total: x.total,
+            rotulo: ok
+              ? <Link href={urlVotacao({ sigla: x.sigla!, numero: x.numero!, ano: x.ano! }, casa as 'camara' | 'senado', resto.join('-'))} className="link link-hover">
+                  {x.sigla} {x.numero}/{x.ano} · {casa === 'camara' ? 'Câmara' : 'Senado'}{x.turno ? `, ${x.turno}º turno` : ''}
+                  {x.compartilhamentos > 0 && <span className="text-base-content/60"> · {numero(x.compartilhamentos)} compartilhamentos</span>}
+                </Link>
+              : <span className="italic text-base-content/60">votação removida</span>,
+          };
+        })} />
+      </div>
       <p className="text-xs text-base-content/50">
-        Parlamentares, temas, partidos e estados somam as aberturas da página deles e das citações deles. Nada aqui identifica visitantes:
+        Projetos somam as aberturas da página do projeto e das votações dele. Parlamentares, temas, partidos e estados somam as aberturas da página deles e das citações deles. Nada aqui identifica visitantes:
         só totais por dia.
       </p>
     </div>

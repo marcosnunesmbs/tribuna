@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { logado } from '@/lib/admin';
-import { contarPendentes } from '@/lib/dados';
+import { contarPendentes, contarResultadosPendentes } from '@/lib/dados';
 import { BotaoEnviar } from '../componentes/BotaoEnviar';
 import { Icone } from '../componentes/menu';
 import { Faixa, Marca } from '../componentes/Moldura';
@@ -30,7 +30,7 @@ const BotaoSair = ({ compacto = false }: { compacto?: boolean }) => (
 // barra embaixo no celular. A coluna é mais larga que a do site (tabelas) e não há coluna da direita.
 export default async function LayoutAdmin({ children }: { children: React.ReactNode }) {
   const ok = await logado();
-  const pendentes = ok ? await contarPendentes() : 0;
+  const [pendentes, resultados] = ok ? await Promise.all([contarPendentes(), contarResultadosPendentes()]) : [0, 0];
   return (
     <div className="min-h-screen bg-base-100">
       <div className="mx-auto flex max-w-[1280px] justify-center">
@@ -41,7 +41,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
               <span className="lg:hidden"><Marca altura={34} nome={false} href="/admin" rotulo="Painel do Tribuna" /></span>
               <span className="text-xs font-semibold uppercase tracking-wider text-base-content/50 max-lg:hidden">Painel</span>
             </div>
-            <MenuAdmin pendentes={pendentes} />
+            <MenuAdmin pendentes={pendentes} resultados={resultados} />
             <div className="mt-auto flex flex-col gap-1 px-3 max-lg:items-center max-lg:px-0">
               <Link href="/" className="btn btn-ghost btn-sm justify-start gap-2" title="Ver o site">
                 <Icone d={SITE} />
@@ -64,14 +64,21 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
                 <Marca altura={30} nome={false} href={ok ? '/admin' : '/'} rotulo={ok ? 'Painel do Tribuna' : 'Tribuna, página inicial'} />
                 <span className="badge badge-ghost badge-sm">Painel</span>
               </div>
-              <div className={`absolute right-2 ${ok ? 'md:hidden' : ''}`}><SeletorTema /></div>
+              <div className={`absolute right-2 flex items-center ${ok ? 'md:hidden' : ''}`}>
+                {ok && (
+                  <Link href="/" className="btn btn-ghost btn-sm btn-square" title="Ver o site" aria-label="Ver o site">
+                    <Icone d={SITE} />
+                  </Link>
+                )}
+                <SeletorTema />
+              </div>
             </div>
           </header>
           <main className="flex-1 px-4 py-4">{children}</main>
           <SubirTopo />
         </div>
       </div>
-      {ok && <DockAdmin pendentes={pendentes} />}
+      {ok && <DockAdmin pendentes={pendentes} resultados={resultados} />}
       <Suspense>
         <Toast />
       </Suspense>

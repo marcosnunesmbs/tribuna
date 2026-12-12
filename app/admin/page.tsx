@@ -4,7 +4,7 @@ import { STATUS, Status, assinaturaPendentes, carregarFila, dataDaFala, linkNoPo
 import { rotuloTexto } from '../Card';
 import { Avatar } from '../componentes/Avatar';
 import { BotaoEnviar } from '../componentes/BotaoEnviar';
-import { definirStatus, excluirDescartada, publicarTodas } from './acoes';
+import { definirStatus, excluirDescartada, projetosDaCitacaoAcao, publicarTodas } from './acoes';
 
 export const dynamic = 'force-dynamic';
 const POR_PAGINA = 30;
@@ -58,7 +58,7 @@ export default async function Fila({ searchParams }: Props) {
   const sp = await searchParams;
   const status: Status = STATUS.includes(sp.status as Status) ? (sp.status as Status) : 'pendente';
   const pedida = Math.max(1, Math.floor(Number(sp.pagina)) || 1);
-  let { citacoes: lista, contagem, temas } = await carregarFila(status, POR_PAGINA, (pedida - 1) * POR_PAGINA);
+  let { citacoes: lista, contagem, temas, acompanhados } = await carregarFila(status, POR_PAGINA, (pedida - 1) * POR_PAGINA);
   const paginas = Math.max(1, Math.ceil(contagem[status] / POR_PAGINA));
   const pagina = Math.min(paginas, pedida);
   // Página além do fim (ex.: depois de esvaziar a última): mostra a última que existe.
@@ -149,10 +149,31 @@ export default async function Fila({ searchParams }: Props) {
                 {dataDaFala(c)}{c.segundoVideo != null && <> (aos {minutagem(c.segundoVideo)} do vídeo)</>} · {c.tipoDiscurso}
               </p>
             </div>
-            {c.temas.length > 0 && (
+            {(c.temas.length > 0 || c.projetos.length > 0) && (
               <div className="flex flex-wrap gap-2">
+                {c.projetos.map((p) => (
+                  <span key={p.id} className="badge badge-soft badge-neutral badge-sm">{p.apelido || `${p.sigla} ${p.numero}/${p.ano}`}</span>
+                ))}
                 {c.temas.map((t) => <span key={t} className="badge badge-outline badge-sm">{nomeTema(t)}</span>)}
               </div>
+            )}
+            {acompanhados.length > 0 && (
+              <details className="text-sm">
+                <summary className="cursor-pointer text-base-content/70">
+                  Projetos {c.projetos.length ? `(${c.projetos.length})` : '(nenhum)'}: tirar ou pôr
+                </summary>
+                <form action={projetosDaCitacaoAcao} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <input type="hidden" name="id" value={c.id} />
+                  <input type="hidden" name="voltar" value={aqui} />
+                  {acompanhados.map((p) => (
+                    <label key={p.id} className="flex cursor-pointer items-center gap-2">
+                      <input type="checkbox" name="projetos" value={p.id} defaultChecked={c.projetos.some((x) => x.id === p.id)} className="checkbox checkbox-sm" />
+                      {p.sigla} {p.numero}/{p.ano}{p.apelido ? ` · ${p.apelido}` : ''}
+                    </label>
+                  ))}
+                  <BotaoEnviar className="btn btn-ghost btn-sm">Salvar projetos</BotaoEnviar>
+                </form>
+              </details>
             )}
             <Contexto trecho={c.trecho} contexto={c.contexto} />
             {c.motor && c.motor !== 'palavras-chave' && (

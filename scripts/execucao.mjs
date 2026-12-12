@@ -5,7 +5,7 @@ import { condicaoElegiveis, diasDoPeriodo, estimarCusto, resumoFiltros } from '.
 import { coletar } from './coleta.mjs';
 import { montarPrompt } from './extrair.mjs';
 import { MOTORES, rotuloMotor } from './ia.mjs';
-import { carregarTemasAtivos, selecionar, temasDoPrompt } from './selecao.mjs';
+import { MAX_PROJETOS_PROMPT, carregarProjetosAcompanhados, carregarTemasAtivos, selecionar, temasDoPrompt } from './selecao.mjs';
 import { carregarPrecos } from './uso-ia.mjs';
 
 const TRAVA = 'tribuna_execucao';
@@ -153,10 +153,11 @@ export async function previaAvulsa(db, { filtros, motor, modelo, limite }) {
     [...onde.params, lim],
   );
   const temas = temasDoPrompt(await carregarTemasAtivos(db), filtros);
-  // Parte fixa do prompt (instruções + temas + cabeçalho), igual em toda fala.
+  const projetos = filtros?.temas.length ? [] : (await carregarProjetosAcompanhados(db)).slice(0, MAX_PROJETOS_PROMPT);
+  // Parte fixa do prompt (instruções + temas + projetos + cabeçalho), igual em toda fala.
   const caracteresFixos = montarPrompt(
     { transcricao: '', parlamentar: 'Nome do Parlamentar', partido: 'PART', uf: 'UF', casa: 'camara', data: '00/00/0000', tipo: 'discurso' },
-    temas,
+    temas, projetos,
   ).length;
   const analisadas = Number(r.n);
   const precos = motor === 'palavras-chave' || !analisadas ? {} : await carregarPrecos(db, motor, modelo);

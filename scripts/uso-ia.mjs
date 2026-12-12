@@ -46,13 +46,13 @@ export async function carregarPrecos(db, motor, modelo, aviso = () => {}) {
 }
 
 /** Grava uma chamada. `uso` null (motor sem informação) não grava nada. */
-export async function gravarUso(db, { execucaoId = null, teste = false, falaId = null, motor, modelo, uso, precos = {} }) {
+export async function gravarUso(db, { execucaoId = null, teste = false, falaId = null, projetoId = null, motor, modelo, uso, precos = {} }) {
   if (!uso) return null;
   const { custo, origem, preco } = escolherCusto(uso, precos);
   await db.execute(
-    `INSERT INTO uso_ia (execucao_id, teste, fala_id, motor, modelo, entrada, entrada_cache, saida, raciocinio,
-       custo_usd, custo_origem, preco, id_externo, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [execucaoId, teste, falaId, motor, modeloEfetivo(motor, modelo), uso.entrada, uso.entradaCache, uso.saida,
+    `INSERT INTO uso_ia (execucao_id, teste, fala_id, projeto_id, motor, modelo, entrada, entrada_cache, saida, raciocinio,
+       custo_usd, custo_origem, preco, id_externo, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [execucaoId, teste, falaId, projetoId, motor, modeloEfetivo(motor, modelo), uso.entrada, uso.entradaCache, uso.saida,
       uso.raciocinio, custo, origem, preco ? JSON.stringify(preco) : null,
       uso.idExterno ? String(uso.idExterno).slice(0, 120) : null, agoraBrasilia()],
   );
