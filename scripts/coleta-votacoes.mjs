@@ -122,8 +122,8 @@ export async function gravarVotacao(db, v, log) {
     const [[antes]] = /** @type {any} */ (await db.query('SELECT id FROM votacoes WHERE casa = ? AND id_oficial = ?', [v.casa, v.idOficial]));
     const [r] = /** @type {any} */ (await db.query(
       `INSERT INTO votacoes (casa, id_oficial, projeto_id, data_hora, descricao, tipo, revisar, turno, nominal, secreta,
-         aprovada, sim, nao, abstencao, obstrucao, outros, ausentes, quorum, link_oficial)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         aprovada, sim, nao, abstencao, obstrucao, outros, ausentes, quorum, link_oficial, criada_em)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())
        ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), projeto_id = VALUES(projeto_id), data_hora = VALUES(data_hora),
          descricao = VALUES(descricao), tipo = IF(tipo_pelo_admin, tipo, VALUES(tipo)), revisar = IF(tipo_pelo_admin, revisar, VALUES(revisar)),
          turno = VALUES(turno), nominal = VALUES(nominal), secreta = VALUES(secreta), aprovada = VALUES(aprovada),
@@ -318,6 +318,27 @@ export function atualizarPauta(db, { origem, dia = hojeBrasilia(), log }) {
 const ENCERRADA = /transformad[oa] em (norma|lei)|promulgad|arquivad|vetad[oa] totalmente|prejudicad|retirad[oa] pelo autor/i;
 
 /**
+ * Lê a situação de um projeto nas duas Casas e grava. `situacao_mudou_em` (UTC) marca a mudança para o painel.
+ * Devolve o texto da mudança, ou null se nada mudou.
+ * @param {Conexao} db @param {any} p linha de projetos (id, sigla, numero, ano, id_camara, situacao_camara, situacao_senado)
+ */
+export async function atualizarSituacaoDoProjeto(db, p) {
+  const [c, s] = await Promise.all([
+    camara.proposicaoCamara({ sigla: p.sigla, numero: p.numero, ano: p.ano, idCasa: p.id_camara }).catch(() => null),
+    senado.processoSenado(p).catch(() => null),
+  ]);
+  const novaC = c?.situacao ?? p.situacao_camara;
+  const novaS = s?.situacao ?? p.situacao_senado;
+  const mudou = novaC !== p.situacao_camara || novaS !== p.situacao_senado;
+  await db.query(
+    `UPDATE projetos SET situacao_camara = ?, situacao_senado = ?, situacao_em = NOW(),
+       situacao_mudou_em = IF(?, UTC_TIMESTAMP(), situacao_mudou_em),
+       id_camara = COALESCE(id_camara, ?), id_senado = COALESCE(id_senado, ?) WHERE id = ?`,
+    [novaC, novaS, mudou, c?.idCamara ?? null, s?.idSenado ?? null, p.id]);
+  return mudou ? [novaC && `Câmara: ${novaC}`, novaS && `Senado: ${novaS}`].filter(Boolean).join(' · ') : null;
+}
+
+/**
  * Atualiza a situação em cada Casa dos projetos acompanhados que não terminaram a tramitação.
  * @param {Conexao} db @param {{ origem: Origem, log?: (t: string) => void }} opcoes
  */
@@ -329,20 +350,11 @@ export function atualizarSituacoes(db, { origem, log }) {
       if (ENCERRADA.test(p.situacao_camara ?? '') || ENCERRADA.test(p.situacao_senado ?? '')) continue;
       const nome = `${p.sigla} ${p.numero}/${p.ano}`;
       try {
-        const [c, s] = await Promise.all([
-          camara.proposicaoCamara({ sigla: p.sigla, numero: p.numero, ano: p.ano, idCasa: p.id_camara }).catch(() => null),
-          senado.processoSenado(p).catch(() => null),
-        ]);
-        const novaC = c?.situacao ?? p.situacao_camara;
-        const novaS = s?.situacao ?? p.situacao_senado;
-        if (novaC !== p.situacao_camara || novaS !== p.situacao_senado) {
+        const mudanca = await atualizarSituacaoDoProjeto(db, p);
+        if (mudanca) {
           conta.novas++;
-          log(`${nome}: ${[novaC && `Câmara: ${novaC}`, novaS && `Senado: ${novaS}`].filter(Boolean).join(' · ')}`);
+          log(`${nome}: ${mudanca}`);
         }
-        await db.query(
-          `UPDATE projetos SET situacao_camara = ?, situacao_senado = ?, situacao_em = NOW(),
-             id_camara = COALESCE(id_camara, ?), id_senado = COALESCE(id_senado, ?) WHERE id = ?`,
-          [novaC, novaS, c?.idCamara ?? null, s?.idSenado ?? null, p.id]);
       } catch (e) {
         conta.erros++;
         log(`Erro na situação de ${nome}: ${/** @type {Error} */ (e).message}`);

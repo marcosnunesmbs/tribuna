@@ -124,6 +124,18 @@ const ALTERACOES = [
     aplicada: (db) => existeColuna(db, 'uso_ia', 'projeto_id'),
     sql: ['ALTER TABLE uso_ia ADD COLUMN projeto_id INT UNSIGNED NULL AFTER fala_id'],
   },
+  {
+    // Novidades no painel de projetos. Tudo o que já existe conta como visto (nada aparece como novo de uma vez).
+    nome: 'novidades de projetos',
+    aplicada: (db) => existeColuna(db, 'projetos', 'visto_em'),
+    sql: [
+      'ALTER TABLE votacoes ADD COLUMN criada_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER link_oficial',
+      'ALTER TABLE projetos ADD COLUMN situacao_mudou_em DATETIME NULL AFTER na_pauta_em',
+      'ALTER TABLE projetos ADD COLUMN visto_em DATETIME NULL AFTER situacao_mudou_em',
+      'UPDATE votacoes SET criada_em = UTC_TIMESTAMP()',
+      'UPDATE projetos SET visto_em = UTC_TIMESTAMP()',
+    ],
+  },
 ];
 
 async function existeColuna(db, tabela, coluna) {

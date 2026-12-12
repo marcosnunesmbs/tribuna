@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { exigirAdmin } from '@/lib/admin';
-import { TIPOS_VOTACAO, type TipoVotacao, carregarProjetoAdmin, carregarTemas } from '@/lib/dados';
+import { TIPOS_VOTACAO, type TipoVotacao, carregarProjetoAdmin, carregarTemas, marcarProjetoVisto } from '@/lib/dados';
 import { urlProjeto } from '@/lib/site';
 import { BotaoEnviar } from '../../../componentes/BotaoEnviar';
 import { classificarProjetoAcao, corrigirVotacaoAcao, salvarProjetoAcao } from '../../acoes';
@@ -25,6 +25,8 @@ export default async function ProjetoAdmin({ params }: Props) {
   if (!Number.isInteger(id) || id <= 0) notFound();
   const [dados, temas] = await Promise.all([carregarProjetoAdmin(id), carregarTemas()]);
   if (!dados) notFound();
+  // Lido o que era novidade, a visita conta: na próxima vez só aparece o que chegar depois desta.
+  await marcarProjetoVisto(id);
   const { projeto: p, votacoes } = dados;
   const ativos = temas.filter((t) => t.ativo);
   const { ia } = dados;
@@ -40,6 +42,7 @@ export default async function ProjetoAdmin({ params }: Props) {
         <h1 className="font-serif text-2xl font-bold">{p.sigla} {p.numero}/{p.ano}{p.apelido ? ` · ${p.apelido}` : ''}</h1>
         <p className="text-sm text-base-content/70">
           {[p.situacaoCamara && `Câmara: ${p.situacaoCamara}`, p.situacaoSenado && `Senado: ${p.situacaoSenado}`].filter(Boolean).join(' · ') || 'Situação ainda não lida.'}
+          {p.situacaoNova && <span className="badge badge-warning badge-sm ml-2" title="Desde a última vez que você abriu o projeto">mudou</span>}
         </p>
         {p.acompanhar && <Link href={urlProjeto(p)} target="_blank" className="link text-sm">Ver a página pública</Link>}
       </div>
@@ -149,6 +152,7 @@ export default async function ProjetoAdmin({ params }: Props) {
                   · {v.nominal ? `Sim ${v.sim} · Não ${v.nao}` : 'simbólica'}
                   {v.aprovada != null && <> · {v.aprovada ? 'aprovada' : 'rejeitada'}</>}
                 </span>
+                {v.nova && <span className="badge badge-warning badge-sm" title="Coletada depois da última vez que você abriu o projeto">nova</span>}
                 {v.revisar && <span className="badge badge-warning badge-soft badge-sm" title="A descrição cita outro projeto que o registrado pela Casa, ou a votação seguiu a apensação do dia">revisar</span>}
                 {v.resultado && <span className="badge badge-ghost badge-sm">resultado {v.resultado}</span>}
               </div>

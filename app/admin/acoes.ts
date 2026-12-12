@@ -20,7 +20,9 @@ import {
   TIPOS_VOTACAO, type StatusResultado, type TemaNovoSugerido, type TipoVotacao, corrigirTipoVotacao, decidirResultado,
   definirProjetosDaCitacao, removerVinculo, salvarProjeto,
 } from '@/lib/dados';
-import { PERIODO_MAXIMO, buscarVotosDaVotacao, classificarProjetoAgora, dispararColeta } from '@/lib/votacoes';
+import {
+  PERIODO_MAXIMO, atualizarSituacaoAgora, buscarVotosDaVotacao, classificarProjetoAgora, dispararColeta,
+} from '@/lib/votacoes';
 import { lerPalavras, slugTema } from '@/scripts/projetos-ia.mjs';
 import { dispararVinculo } from '@/lib/vinculos';
 import { validarValor } from '@/lib/parametros.mjs';
@@ -276,6 +278,10 @@ export async function salvarProjetoAcao(form: FormData) {
     temas: form.getAll('temas').map(String),
     temaNovo,
   });
+  // Começou a acompanhar: a situação nas Casas é lida agora (falha só gera aviso no log; a rotina das 6h tenta de novo).
+  if (acompanhar && !antes) {
+    await atualizarSituacaoAgora(id).catch((e) => console.error('[projetos] situação:', (e as Error).message));
+  }
   revalidatePath('/admin/projetos');
   revalidatePath('/', 'layout'); // página pública, lista de projetos e feed mudam com "acompanhar"
   redirect(comAviso(`/admin/projetos/${id}`,

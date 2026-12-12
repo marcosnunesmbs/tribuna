@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { exigirAdmin } from '@/lib/admin';
 import {
-  type FiltroProjetos, type ResultadoAdmin, type StatusResultado, carregarProjetosAdmin, carregarResultadosAdmin,
-  contarSemConferir, detalharVinculos,
+  type FiltroProjetos, type ProjetoAdmin, type ResultadoAdmin, type StatusResultado, carregarProjetosAdmin, carregarResultadosAdmin,
+  contarNovidadesProjetos, contarSemConferir, detalharVinculos,
 } from '@/lib/dados';
 import { lerEstadoVinculo } from '@/lib/vinculos';
 import { Atualizar } from '../robo/Atualizar';
@@ -17,7 +17,8 @@ export const metadata = { title: 'Projetos' };
 const ABAS = [['resultados', 'Resultados'], ['projetos', 'Projetos'], ['citacoes', 'Citações']] as const;
 const STATUS: [StatusResultado, string][] = [['pendente', 'Pendentes'], ['publicada', 'Publicados'], ['descartada', 'Descartados']];
 const FILTROS: [FiltroProjetos, string][] = [
-  ['acompanhados', 'Acompanhados'], ['descobertos', 'Descobertos'], ['revisar', 'Revisar'], ['pauta', 'Na pauta hoje'],
+  ['acompanhados', 'Acompanhados'], ['descobertos', 'Descobertos'], ['novidades', 'Novidades'], ['revisar', 'Revisar'],
+  ['pauta', 'Na pauta hoje'],
 ];
 const CASA = { camara: 'Câmara', senado: 'Senado' } as const;
 
@@ -34,10 +35,11 @@ export default async function Projetos({ searchParams }: Props) {
   const status = STATUS.some(([s]) => s === params.status) ? (params.status as StatusResultado) : 'pendente';
   const filtro = FILTROS.some(([f]) => f === params.filtro) ? (params.filtro as FiltroProjetos) : 'acompanhados';
   const q = (params.q ?? '').slice(0, 80);
-  const [resultados, projetos, vinculo] = await Promise.all([
+  const [resultados, projetos, vinculo, novidades] = await Promise.all([
     aba === 'resultados' ? carregarResultadosAdmin(status) : null,
     aba === 'projetos' ? carregarProjetosAdmin(filtro, q) : null,
     aba === 'citacoes' ? carregarAbaCitacoes() : null,
+    aba === 'projetos' ? contarNovidadesProjetos() : 0,
   ]);
 
   return (
@@ -81,6 +83,7 @@ export default async function Projetos({ searchParams }: Props) {
                 <Link key={f} href={`/admin/projetos?aba=projetos&filtro=${f}${q ? `&q=${encodeURIComponent(q)}` : ''}`}
                   className={`btn btn-xs ${f === filtro ? 'btn-primary' : 'btn-ghost'}`} aria-current={f === filtro ? 'page' : undefined}>
                   {rotulo}
+                  {f === 'novidades' && novidades > 0 && <span className="badge badge-warning badge-xs tabular-nums">{novidades}</span>}
                 </Link>
               ))}
             </div>
@@ -92,6 +95,7 @@ export default async function Projetos({ searchParams }: Props) {
                     <span className="font-semibold tabular-nums">{p.sigla} {p.numero}/{p.ano}</span>
                     {p.apelido && <span className="text-base-content/80">{p.apelido}</span>}
                     {p.acompanhar && <span className="badge badge-primary badge-soft badge-sm">acompanhado</span>}
+                    <Novidade n={p.novidade} />
                     {p.naPautaHoje && <span className="badge badge-info badge-soft badge-sm">na pauta hoje</span>}
                     {p.temaSugerido && <span className="badge badge-accent badge-soft badge-sm" title="A IA sugeriu um tema novo para este projeto">tema novo</span>}
                     {!p.classificado && <span className="badge badge-ghost badge-sm" title="A IA ainda não sugeriu temas">não classificado</span>}
@@ -222,4 +226,15 @@ function CartaoResultado({ r }: { r: ResultadoAdmin }) {
       </div>
     </form>
   );
+}
+
+/** Etiqueta do que mudou desde a última vez que o admin abriu o projeto. */
+function Novidade({ n }: { n: ProjetoAdmin['novidade'] }) {
+  const itens = [
+    n.votacoes > 0 && `${n.votacoes} ${n.votacoes === 1 ? 'votação nova' : 'votações novas'}`,
+    n.situacao && 'situação mudou',
+  ].filter(Boolean) as string[];
+  if (n.nunca) return <span className="badge badge-warning badge-sm" title="Descoberto pela coleta e ainda não aberto no painel">novo</span>;
+  if (!itens.length) return null;
+  return <span className="badge badge-warning badge-sm" title="Desde a última vez que você abriu o projeto">{itens.join(' · ')}</span>;
 }

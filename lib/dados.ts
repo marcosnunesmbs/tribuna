@@ -990,9 +990,16 @@ export type ProjetoAdmin = {
   id: number; sigla: string; numero: number; ano: number; apelido: string | null; acompanhar: boolean;
   votacoes: number; revisar: number; ultima: string | null; naPautaHoje: boolean;
   situacaoCamara: string | null; situacaoSenado: string | null; temaSugerido: boolean; classificado: boolean;
+  /** Desde a última vez que o admin abriu o projeto: nunca aberto, votações novas, situação mudou. */
+  novidade: { nunca: boolean; votacoes: number; situacao: boolean };
 };
 
-export type FiltroProjetos = 'acompanhados' | 'descobertos' | 'revisar' | 'pauta';
+export type FiltroProjetos = 'acompanhados' | 'descobertos' | 'novidades' | 'revisar' | 'pauta';
+
+// Novidade = projeto nunca aberto no painel, votação coletada depois da última visita ou situação que mudou.
+// Todas as datas comparadas aqui são UTC (gravadas com UTC_TIMESTAMP).
+const SQL_VOTACOES_NOVAS = 'SUM(p.visto_em IS NOT NULL AND v.criada_em > p.visto_em)';
+const SQL_SITUACAO_NOVA = '(p.visto_em IS NOT NULL AND p.situacao_mudou_em > p.visto_em)';
 
 /** Projetos descobertos pela coleta, com o número de votações. `q`: "PL 6155", "6155/2026" ou parte do apelido. */
 export async function carregarProjetosAdmin(filtro: FiltroProjetos, q = '') {
@@ -1014,11 +1021,14 @@ export async function carregarProjetosAdmin(filtro: FiltroProjetos, q = '') {
             DATE_FORMAT(p.na_pauta_em, '%Y-%m-%d') AS pauta, p.ia_tema_novo IS NOT NULL AS temaSugerido,
             p.classificado_em IS NOT NULL AS classificado,
             COUNT(v.id) AS votacoes, COALESCE(SUM(v.revisar), 0) AS revisar,
-            DATE_FORMAT(MAX(v.data_hora), '%Y-%m-%dT%H:%i') AS ultima
+            DATE_FORMAT(MAX(v.data_hora), '%Y-%m-%dT%H:%i') AS ultima,
+            p.visto_em IS NULL AS nunca, COALESCE(${SQL_VOTACOES_NOVAS}, 0) AS votacoesNovas,
+            COALESCE(${SQL_SITUACAO_NOVA}, 0) AS situacaoNova
        FROM projetos p LEFT JOIN votacoes v ON v.projeto_id = p.id
       ${onde.length ? `WHERE ${onde.join(' AND ')}` : ''}
       GROUP BY p.id
       ${filtro === 'revisar' ? 'HAVING revisar > 0' : ''}
+      ${filtro === 'novidades' ? 'HAVING nunca OR votacoesNovas > 0 OR situacaoNova' : ''}
       ORDER BY p.acompanhar DESC, ultima IS NULL, ultima DESC, p.id DESC
       LIMIT 200`,
     valores,
@@ -1030,7 +1040,22 @@ export async function carregarProjetosAdmin(filtro: FiltroProjetos, q = '') {
     votacoes: Number(r.votacoes), revisar: Number(r.revisar), ultima: (r.ultima as string) ?? null,
     naPautaHoje: r.pauta === hoje, situacaoCamara: (r.situacao_camara as string) ?? null, situacaoSenado: (r.situacao_senado as string) ?? null,
     temaSugerido: Boolean(Number(r.temaSugerido)), classificado: Boolean(Number(r.classificado)),
+    novidade: { nunca: Boolean(Number(r.nunca)), votacoes: Number(r.votacoesNovas), situacao: Boolean(Number(r.situacaoNova)) },
   }));
+}
+
+/** Quantos projetos têm novidade (número na aba do painel). */
+export async function contarNovidadesProjetos() {
+  const [r] = await consultar<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM (
+       SELECT p.id FROM projetos p LEFT JOIN votacoes v ON v.projeto_id = p.id GROUP BY p.id
+       HAVING MAX(p.visto_em IS NULL) OR COALESCE(${SQL_VOTACOES_NOVAS}, 0) > 0 OR MAX(${SQL_SITUACAO_NOVA})) x`);
+  return Number(r?.n ?? 0);
+}
+
+/** O admin abriu o projeto: o que havia até agora deixa de ser novidade. */
+export async function marcarProjetoVisto(id: number) {
+  await executar('UPDATE projetos SET visto_em = UTC_TIMESTAMP() WHERE id = ?', [id]);
 }
 
 const diaHoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -1039,20 +1064,23 @@ export type VotacaoAdmin = {
   id: number; casa: 'camara' | 'senado'; idOficial: string; dataHora: string; descricao: string; tipo: TipoVotacao;
   tipoPeloAdmin: boolean; revisar: boolean; turno: number | null; nominal: boolean; aprovada: boolean | null;
   sim: number; nao: number; abstencao: number; resultado: 'pendente' | 'publicada' | 'descartada' | null;
+  nova: boolean; // coletada depois da última visita do admin ao projeto
 };
 
 export async function carregarProjetoAdmin(id: number) {
   const [p] = await consultar<Record<string, unknown>>(
     `SELECT id, sigla, numero, ano, apelido, ementa, resumo, autoria, casa_origem AS casaOrigem, acompanhar,
             situacao_camara AS situacaoCamara, situacao_senado AS situacaoSenado, id_camara AS idCamara, id_senado AS idSenado,
-            ia_temas, ia_tema_novo, ia_motivo, ia_motor, DATE_FORMAT(classificado_em, '%Y-%m-%dT%H:%i') AS classificadoEm
+            ia_temas, ia_tema_novo, ia_motivo, ia_motor, DATE_FORMAT(classificado_em, '%Y-%m-%dT%H:%i') AS classificadoEm,
+            visto_em IS NOT NULL AND situacao_mudou_em > visto_em AS situacaoNova
        FROM projetos WHERE id = ?`, [id]);
   if (!p) return null;
   const temas = await consultar<{ tema_slug: string }>('SELECT tema_slug FROM projeto_temas WHERE projeto_id = ?', [id]);
   const votacoes = await consultar<Record<string, unknown>>(
     `SELECT v.id, v.casa, v.id_oficial, DATE_FORMAT(v.data_hora, '%Y-%m-%dT%H:%i') AS dataHora, v.descricao, v.tipo,
-            v.tipo_pelo_admin, v.revisar, v.turno, v.nominal, v.aprovada, v.sim, v.nao, v.abstencao, r.status AS resultado
-       FROM votacoes v LEFT JOIN resultados r ON r.votacao_id = v.id
+            v.tipo_pelo_admin, v.revisar, v.turno, v.nominal, v.aprovada, v.sim, v.nao, v.abstencao, r.status AS resultado,
+            p.visto_em IS NOT NULL AND v.criada_em > p.visto_em AS nova
+       FROM votacoes v JOIN projetos p ON p.id = v.projeto_id LEFT JOIN resultados r ON r.votacao_id = v.id
       WHERE v.projeto_id = ? ORDER BY v.data_hora DESC, v.id DESC`, [id]);
   return {
     projeto: {
@@ -1061,6 +1089,7 @@ export async function carregarProjetoAdmin(id: number) {
       autoria: (p.autoria as string) ?? '', casaOrigem: (p.casaOrigem as string) ?? null, acompanhar: Boolean(p.acompanhar),
       situacaoCamara: (p.situacaoCamara as string) ?? null, situacaoSenado: (p.situacaoSenado as string) ?? null,
       idCamara: p.idCamara == null ? null : Number(p.idCamara), idSenado: p.idSenado == null ? null : Number(p.idSenado),
+      situacaoNova: Boolean(Number(p.situacaoNova)),
     },
     temas: temas.map((t) => t.tema_slug),
     ia: p.classificadoEm ? {
@@ -1073,6 +1102,7 @@ export async function carregarProjetoAdmin(id: number) {
       revisar: Boolean(v.revisar), turno: v.turno == null ? null : Number(v.turno), nominal: Boolean(v.nominal),
       aprovada: v.aprovada == null ? null : Boolean(v.aprovada), sim: Number(v.sim), nao: Number(v.nao),
       abstencao: Number(v.abstencao), resultado: (v.resultado as VotacaoAdmin['resultado']) ?? null,
+      nova: Boolean(Number(v.nova)),
     })),
   };
 }

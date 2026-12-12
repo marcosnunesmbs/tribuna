@@ -3,7 +3,7 @@
 // Cada rotina usa uma conexão própria e a trava 'tribuna_votacoes', independente da do robô de falas.
 import mysql from 'mysql2/promise';
 import {
-  atualizarPauta, atualizarSituacoes, coletarVotacoes, recoletarVotacao, sessaoEmAndamento, TRAVA,
+  atualizarPauta, atualizarSituacaoDoProjeto, atualizarSituacoes, coletarVotacoes, recoletarVotacao, sessaoEmAndamento, TRAVA,
 } from '@/scripts/coleta-votacoes.mjs';
 import { classificarProjetos } from '@/scripts/classificar-projetos.mjs';
 import { descarregarRastreio } from '@/scripts/rastreio.mjs';
@@ -72,6 +72,19 @@ export async function classificarProjetoAgora(projetoId: number) {
     const r = await classificarProjetos(db, { ids: [projetoId], log: (t) => linhas.push(t), tags: ['manual'] });
     void descarregarRastreio(); // o trace aparece no Langfuse na hora, sem esperar o lote
     return { ...r, log: linhas };
+  } finally {
+    await db.end().catch(() => {});
+  }
+}
+
+/** Ao passar a acompanhar: lê a situação do projeto nas Casas na hora, sem esperar a rotina das 6h. */
+export async function atualizarSituacaoAgora(projetoId: number) {
+  const db = await conexao();
+  try {
+    await db.query(`SET time_zone = '-03:00'`);
+    const [[p]] = await db.query<mysql.RowDataPacket[]>(
+      'SELECT id, sigla, numero, ano, id_camara, situacao_camara, situacao_senado FROM projetos WHERE id = ?', [projetoId]);
+    if (p) await atualizarSituacaoDoProjeto(db, p);
   } finally {
     await db.end().catch(() => {});
   }

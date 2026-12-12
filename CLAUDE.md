@@ -231,6 +231,10 @@ Responda e escreva textos de interface em português do Brasil. Nomes no código
     coleta de hoje quando há sessão deliberativa em andamento (as APIs são consultadas no máximo a cada 10 min).
   - Painel: `/admin/projetos` (abas Resultados e Projetos; acompanhar, apelido, resumo, temas, corrigir tipo da
     votação) e aba "Votações" em `/admin/robo` (coleta manual, pauta, situação, agendamento, histórico).
+    Novidades no painel: etiqueta e filtro "Novidades" para projeto nunca aberto (`visto_em` nulo), votação coletada
+    depois da última visita (`votacoes.criada_em`) ou situação que mudou (`situacao_mudou_em`); abrir o projeto no
+    painel marca como visto (`marcarProjetoVisto`). Essas três datas são UTC (`UTC_TIMESTAMP`), as outras em Brasília.
+    Passar a acompanhar lê a situação nas Casas na hora (`atualizarSituacaoAgora`).
   - Páginas públicas, só de projeto com `acompanhar` (senão 404): `/projetos` (abas Em votação = na pauta hoje
     ou votação principal nos últimos 7 dias, Votados, Todos; filtros Casa/tipo/tema; `CartaoProjeto`),
     `/projeto/[slug]` (`pec-26-2026`; maiúsculas redirecionam; `carregar.ts` com os textos comuns: `tituloVotacao`,

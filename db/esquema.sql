@@ -222,6 +222,8 @@ CREATE TABLE IF NOT EXISTS projetos (
   apresentado_em  DATE NULL,
   acompanhar      BOOLEAN NOT NULL DEFAULT FALSE,
   na_pauta_em     DATE NULL, -- "na pauta hoje" vale só quando é a data de hoje
+  situacao_mudou_em DATETIME NULL, -- UTC; a situação em alguma Casa mudou (etiqueta "novidade" no painel)
+  visto_em        DATETIME NULL, -- UTC; última vez que o admin abriu o projeto no painel (NULL = nunca: "novo")
   -- Sugestão de temas da IA (scripts/projetos-ia.mjs). Só vale depois do admin: tema novo é criado ao aprovar.
   ia_temas        JSON NULL, -- slugs de temas ativos
   ia_tema_novo    JSON NULL, -- { nome, slug, descricao, palavrasChave } ou NULL
@@ -267,6 +269,7 @@ CREATE TABLE IF NOT EXISTS votacoes (
   ausentes        SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   quorum          SMALLINT UNSIGNED NULL, -- votos Sim exigidos (PEC, PLP); NULL = maioria dos presentes
   link_oficial    VARCHAR(500) NULL,
+  criada_em       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, -- UTC (gravada com UTC_TIMESTAMP); primeira coleta
   coletada_em     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY votacao (casa, id_oficial),
   KEY projeto (projeto_id, data_hora),
